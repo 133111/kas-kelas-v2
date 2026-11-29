@@ -124,7 +124,7 @@ export default function Show({ student, paymentHistory, chartData, debts }) {
                         </motion.div>
                         <div className="space-y-1">
                             <div className="flex items-center gap-2">
-                                <h2 className="text-xl font-extrabold text-slate-800 text-gray-100">{student.name}</h2>
+                                <h2 className="text-xl font-extrabold text-gray-100">{student.name}</h2>
                                 <span className="px-2 py-0.5 rounded-lg bg-dark-surface border border-dark-border text-xs text-gray-400 font-bold">
                                     Absen {student.nomor_absen}
                                 </span>

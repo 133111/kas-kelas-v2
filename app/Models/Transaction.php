@@ -15,6 +15,7 @@ class Transaction extends Model
         'description',
         'category',
         'billing_session_id',
+        'student_id',
         'transaction_date',
     ];
 
@@ -25,5 +26,10 @@ class Transaction extends Model
     public function billingSession()
     {
         return $this->belongsTo(BillingSession::class);
+    }
+
+    public function student()
+    {
+        return $this->belongsTo(Student::class);
     }
 }

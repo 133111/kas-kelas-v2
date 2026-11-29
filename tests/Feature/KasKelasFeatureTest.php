@@ -21,7 +21,7 @@ class KasKelasFeatureTest extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->user = User::where('username', 'XI TKJ 1')->first();
+        $this->user = User::where('username', 'XII TKJ 1')->first();
     }
 
     public function test_dashboard_can_be_rendered(): void

@@ -3,7 +3,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, Check, DollarSign, Calendar, FileText } from 'lucide-react';
 
-export default function Create({ defaultAmount }) {
+export default function Create({ defaultAmount, totalStudents }) {
     const { data, setData, post, processing, errors } = useForm({
         billing_date: new Date().toISOString().split('T')[0],
         amount_per_student: defaultAmount || 2000,
@@ -34,7 +34,7 @@ export default function Create({ defaultAmount }) {
                     <div className="border-b border-dark-border/40 pb-5 mb-6">
                         <h2 className="text-xl font-bold text-gray-200">Buka Penagihan Kas</h2>
                         <p className="text-xs text-gray-500 mt-1">
-                            Membuat sesi penagihan baru otomatis menghasilkan 36 record tagihan siswa masing-masing senilai Rp 2.000 (atau nominal kustom).
+                            Membuat sesi penagihan baru otomatis menghasilkan {totalStudents ? `${totalStudents} ` : ''}record tagihan siswa aktif masing-masing senilai Rp 2.000 (atau nominal kustom).
                         </p>
                     </div>
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     ArrowLeft, 
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export default function Show({ session, payments, debts }) {
-    const { post, processing } = useForm();
+    const [processing, setProcessing] = useState(false);
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'paid', 'unpaid', 'absent'
 
@@ -34,32 +34,51 @@ export default function Show({ session, payments, debts }) {
         }).format(value);
     };
 
+    // FIX: Gunakan router.post(url, data, options) — useForm().post() tidak mendukung
+    // passing `data` sebagai option, sehingga status tidak pernah terkirim ke backend.
     const handleStatusUpdate = (studentId, status) => {
         if (session.status === 'closed') return;
-        post(`/billing/${session.id}/pay/${studentId}`, {
-            data: { status },
-            preserveScroll: true
-        });
+        router.post(
+            `/billing/${session.id}/pay/${studentId}`,
+            { status },
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+            }
+        );
     };
 
     const handleSettleDebt = (debtId) => {
-        post(`/debts/${debtId}/settle`, {
-            preserveScroll: true
-        });
+        router.post(
+            `/debts/${debtId}/settle`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+            }
+        );
     };
 
     const handleCloseSession = () => {
         if (confirm('Apakah Anda yakin ingin menutup sesi penagihan ini? Sesi yang ditutup tidak dapat diubah status pembayarannya lagi.')) {
-            post(`/billing/${session.id}/close`, {
-                preserveScroll: true
-            });
+            router.post(
+                `/billing/${session.id}/close`,
+                {},
+                {
+                    preserveScroll: true,
+                    onStart: () => setProcessing(true),
+                    onFinish: () => setProcessing(false),
+                }
+            );
         }
     };
 
     // Filter payments
     const filteredPayments = payments.filter(payment => {
         const matchesSearch = payment.student_name.toLowerCase().includes(search.toLowerCase()) || 
-                              payment.student_nis.includes(search);
+                              (payment.student_nis || '').includes(search);
         
         const matchesStatus = filterStatus === 'all' || payment.status === filterStatus;
         

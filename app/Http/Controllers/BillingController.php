@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\DB;
 
 class BillingController extends Controller
 {
@@ -45,6 +46,7 @@ class BillingController extends Controller
     {
         return Inertia::render('Billing/Create', [
             'defaultAmount' => (int) Setting::getValue('billing_amount', 2000),
+            'totalStudents' => Student::where('is_active', true)->count(),
         ]);
     }
 
@@ -56,24 +58,28 @@ class BillingController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $session = BillingSession::create([
-            'user_id' => auth()->id(),
-            'billing_date' => $request->billing_date,
-            'amount_per_student' => $request->amount_per_student,
-            'status' => 'open',
-            'notes' => $request->notes,
-        ]);
-
-        // Create payment records for all active students
-        $students = Student::where('is_active', true)->get();
-        foreach ($students as $student) {
-            Payment::create([
-                'student_id' => $student->id,
-                'billing_session_id' => $session->id,
-                'amount' => 0,
-                'status' => 'unpaid',
+        $session = DB::transaction(function () use ($request) {
+            $session = BillingSession::create([
+                'user_id' => auth()->id(),
+                'billing_date' => $request->billing_date,
+                'amount_per_student' => $request->amount_per_student,
+                'status' => 'open',
+                'notes' => $request->notes,
             ]);
-        }
+
+            // Create payment records for all active students
+            $students = Student::where('is_active', true)->get();
+            foreach ($students as $student) {
+                Payment::create([
+                    'student_id' => $student->id,
+                    'billing_session_id' => $session->id,
+                    'amount' => 0,
+                    'status' => 'unpaid',
+                ]);
+            }
+
+            return $session;
+        });
 
         return redirect()->route('billing.show', $session->id)
             ->with('success', 'Sesi penagihan berhasil dibuat.');
@@ -157,74 +163,87 @@ class BillingController extends Controller
         $newStatus = $request->status;
         $oldStatus = $payment->status;
 
-        // If changing from paid to something else, reverse the transaction
-        if ($oldStatus === 'paid' && $newStatus !== 'paid') {
-            $payment->update([
-                'status' => $newStatus,
-                'amount' => 0,
-                'paid_at' => null,
-            ]);
+        DB::transaction(function () use ($session, $payment, $newStatus, $oldStatus, $sessionId, $studentId) {
+            // If changing from paid to something else, reverse the transaction
+            if ($oldStatus === 'paid' && $newStatus !== 'paid') {
+                $payment->update([
+                    'status' => $newStatus,
+                    'amount' => 0,
+                    'paid_at' => null,
+                ]);
 
-            // Remove the income transaction
-            Transaction::where('billing_session_id', $sessionId)
-                ->where('category', 'kas')
-                ->where('description', 'like', "%{$payment->student->name}%")
-                ->latest()
-                ->first()
-                ?->delete();
-        }
+                // Hapus transaksi income berdasarkan student_id (bukan LIKE nama)
+                Transaction::where('billing_session_id', $sessionId)
+                    ->where('category', 'kas')
+                    ->where('student_id', $studentId)
+                    ->latest()
+                    ->first()
+                    ?->delete();
+            }
 
-        // If changing to paid
-        if ($newStatus === 'paid' && $oldStatus !== 'paid') {
-            $payment->update([
-                'status' => 'paid',
-                'amount' => $session->amount_per_student,
-                'paid_at' => now(),
-            ]);
+            // If changing to paid
+            if ($newStatus === 'paid' && $oldStatus !== 'paid') {
+                $payment->update([
+                    'status' => 'paid',
+                    'amount' => $session->amount_per_student,
+                    'paid_at' => now(),
+                ]);
 
-            // Create income transaction
-            Transaction::create([
-                'type' => 'income',
-                'amount' => $session->amount_per_student,
-                'description' => "Kas dari {$payment->student->name}",
-                'category' => 'kas',
-                'billing_session_id' => $sessionId,
-                'transaction_date' => now()->toDateString(),
-            ]);
-        }
+                // Cek apakah sudah ada debt yang settled untuk student+session ini
+                $hasSettledDebt = Debt::where('billing_session_id', $sessionId)
+                    ->where('student_id', $studentId)
+                    ->where('is_settled', true)
+                    ->exists();
 
-        // If changing from absent, remove the debt
-        if ($oldStatus === 'absent' && $newStatus !== 'absent') {
-            Debt::where('billing_session_id', $sessionId)
-                ->where('student_id', $studentId)
-                ->where('is_settled', false)
-                ->delete();
-        }
+                // Hanya buat transaction jika belum ada settled debt (hindari double income)
+                if (!$hasSettledDebt) {
+                    Transaction::create([
+                        'type' => 'income',
+                        'amount' => $session->amount_per_student,
+                        'description' => "Kas dari {$payment->student->name}",
+                        'category' => 'kas',
+                        'billing_session_id' => $sessionId,
+                        'student_id' => $studentId,
+                        'transaction_date' => now()->toDateString(),
+                    ]);
+                }
+            }
 
-        // If marking as absent, create a debt (2x lipat)
-        if ($newStatus === 'absent' && $oldStatus !== 'absent') {
-            $payment->update([
-                'status' => 'absent',
-                'amount' => 0,
-                'paid_at' => null,
-            ]);
+            // If changing from absent, remove the debt
+            if ($oldStatus === 'absent' && $newStatus !== 'absent') {
+                Debt::where('billing_session_id', $sessionId)
+                    ->where('student_id', $studentId)
+                    ->where('is_settled', false)
+                    ->delete();
+            }
 
-            Debt::create([
-                'student_id' => $studentId,
-                'billing_session_id' => $sessionId,
-                'amount' => $session->amount_per_student * 2,
-                'is_settled' => false,
-            ]);
-        }
+            // If marking as absent, create a debt
+            if ($newStatus === 'absent' && $oldStatus !== 'absent') {
+                $payment->update([
+                    'status' => 'absent',
+                    'amount' => 0,
+                    'paid_at' => null,
+                ]);
 
-        // If just unpaid
-        if ($newStatus === 'unpaid') {
-            $payment->update([
-                'status' => 'unpaid',
-                'amount' => 0,
-                'paid_at' => null,
-            ]);
-        }
+                $debtMultiplier = (int) Setting::getValue('debt_multiplier', 2);
+
+                Debt::create([
+                    'student_id' => $studentId,
+                    'billing_session_id' => $sessionId,
+                    'amount' => $session->amount_per_student * $debtMultiplier,
+                    'is_settled' => false,
+                ]);
+            }
+
+            // If just unpaid
+            if ($newStatus === 'unpaid') {
+                $payment->update([
+                    'status' => 'unpaid',
+                    'amount' => 0,
+                    'paid_at' => null,
+                ]);
+            }
+        });
 
         return back()->with('success', 'Status pembayaran diperbarui.');
     }
@@ -239,14 +258,22 @@ class BillingController extends Controller
 
     public function destroy($id)
     {
-        $session = BillingSession::findOrFail($id);
+        DB::transaction(function () use ($id) {
+            $session = BillingSession::findOrFail($id);
 
-        // Delete related transactions
-        Transaction::where('billing_session_id', $id)->delete();
+            // Jangan hapus transaksi hutang_lunas yang sudah settled
+            Transaction::where('billing_session_id', $id)
+                ->where('category', '!=', 'hutang_lunas')
+                ->delete();
+            // Set null billing_session_id untuk transaksi hutang_lunas
+            Transaction::where('billing_session_id', $id)
+                ->where('category', 'hutang_lunas')
+                ->update(['billing_session_id' => null]);
 
-        $session->payments()->delete();
-        $session->debts()->delete();
-        $session->delete();
+            $session->payments()->delete();
+            $session->debts()->delete();
+            $session->delete();
+        });
 
         return redirect()->route('billing.index')
             ->with('success', 'Sesi penagihan dihapus.');

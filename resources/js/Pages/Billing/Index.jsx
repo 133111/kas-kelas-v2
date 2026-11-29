@@ -114,7 +114,7 @@ export default function Index({ sessions }) {
                         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
                     >
                         {sessions.map((session, index) => {
-                            const isCompleted = session.status === 'completed';
+                            const isCompleted = session.status === 'closed';
                             const progressPercentage = (session.paid_count / session.total_students) * 100;
                             
                             return (
@@ -140,7 +140,7 @@ export default function Index({ sessions }) {
                                                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
                                                         isCompleted ? 'bg-gray-500/10 text-gray-400 border border-gray-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                                                     }`}>
-                                                        {isCompleted ? 'Selesai' : 'Aktif'}
+                                                        {isCompleted ? 'Ditutup' : 'Aktif'}
                                                     </span>
                                                 </div>
                                             </div>
@@ -193,7 +193,7 @@ export default function Index({ sessions }) {
                                                         <Users className="w-3 h-3 text-rose-400" />
                                                         Absen / Alpha
                                                     </span>
-                                                    <p className="text-sm font-black text-rose-400">{session.total_students - session.paid_count} Siswa</p>
+                                                    <p className="text-sm font-black text-rose-400">{session.absent_count} Siswa</p>
                                                 </div>
                                             </div>
                                         </div>

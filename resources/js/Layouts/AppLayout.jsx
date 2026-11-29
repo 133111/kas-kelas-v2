@@ -26,7 +26,7 @@ export default function AppLayout({ children, header }) {
     const [userDropdownOpen, setUserDropdownOpen] = useState(false);
     const [toast, setToast] = useState(null);
 
-    const currentRoute = window.location.pathname;
+    const { url: currentRoute } = usePage();
 
     useEffect(() => {
         if (flash?.success) {

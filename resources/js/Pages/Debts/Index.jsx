@@ -31,19 +31,17 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
     };
 
     const handleSettle = (id) => {
-        setSettledDebtId(id); // Trigger local animation
-        setTimeout(() => {
-            post(`/debts/${id}/settle`, {
-                preserveScroll: true,
-                onFinish: () => setSettledDebtId(null)
-            });
-        }, 400); // Wait for exit animation
+        setSettledDebtId(id);
+        post(`/debts/${id}/settle`, {
+            preserveScroll: true,
+            onFinish: () => setSettledDebtId(null)
+        });
     };
 
     // Filter debts
     const filteredDebts = debts.filter(debt => {
         return debt.student_name.toLowerCase().includes(search.toLowerCase()) || 
-               debt.student_nis.includes(search);
+               (debt.student_nis || '').includes(search);
     });
 
     const containerVariants = {

@@ -14,8 +14,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         User::create([
-            'name' => 'XI TKJ 1',
-            'username' => 'XI TKJ 1',
+            'name' => 'XII TKJ 1',
+            'username' => 'XII TKJ 1',
             'password' => Hash::make('impen ngawi'),
             'role' => 'admin',
         ]);

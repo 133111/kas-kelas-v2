@@ -6,6 +6,7 @@ use App\Models\Debt;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\DB;
 
 class DebtController extends Controller
 {
@@ -42,20 +43,22 @@ class DebtController extends Controller
     {
         $debt = Debt::findOrFail($id);
 
-        $debt->update([
-            'is_settled' => true,
-            'settled_at' => now(),
-        ]);
+        DB::transaction(function () use ($debt) {
+            $debt->update([
+                'is_settled' => true,
+                'settled_at' => now(),
+            ]);
 
-        // Create income transaction for settled debt
-        Transaction::create([
-            'type' => 'income',
-            'amount' => $debt->amount,
-            'description' => "Pelunasan hutang {$debt->student->name}",
-            'category' => 'hutang_lunas',
-            'billing_session_id' => $debt->billing_session_id,
-            'transaction_date' => now()->toDateString(),
-        ]);
+            // Create income transaction for settled debt
+            Transaction::create([
+                'type' => 'income',
+                'amount' => $debt->amount,
+                'description' => "Pelunasan hutang {$debt->student->name}",
+                'category' => 'hutang_lunas',
+                'billing_session_id' => $debt->billing_session_id,
+                'transaction_date' => now()->toDateString(),
+            ]);
+        });
 
         return back()->with('success', 'Hutang berhasil dilunasi.');
     }

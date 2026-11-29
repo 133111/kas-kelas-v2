@@ -1,0 +1,71 @@
+name: 🚀 Deploy to Production (hannxyz.my.id)
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  deploy:
+    name: Deploy via SSH
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 📦 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 🔑 Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: 🌐 Add server to known_hosts
+        run: |
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: 🚀 Deploy to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -p $SSH_PORT $SSH_USER@$SSH_HOST "bash -s" << 'EOF'
+            set -e
+
+            echo "📂 Pindah ke folder project..."
+            cd $DEPLOY_PATH
+
+            echo "🔄 Git pull latest changes..."
+            git pull origin master
+
+            echo "📦 Install/update Composer dependencies..."
+            composer install --no-dev --optimize-autoloader --no-interaction
+
+            echo "🎨 Build frontend assets..."
+            npm ci --no-audit
+            npm run build
+
+            echo "🗃️ Jalankan migrasi database..."
+            php artisan migrate --force
+
+            echo "🧹 Clear dan rebuild cache..."
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan event:cache
+
+            echo "🔗 Pastikan storage link ada..."
+            php artisan storage:link --force 2>/dev/null || true
+
+            echo "✅ Deploy selesai!"
+          EOF
+
+      - name: 📢 Notify success
+        if: success()
+        run: echo "✅ Deploy ke hannxyz.my.id berhasil! Commit $(git rev-parse --short HEAD)"
+
+      - name: 📢 Notify failure
+        if: failure()
+        run: echo "❌ Deploy gagal! Cek log di atas."

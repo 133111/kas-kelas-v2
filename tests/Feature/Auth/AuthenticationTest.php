@@ -35,7 +35,7 @@ class AuthenticationTest extends TestCase
         $this->seed();
 
         $response = $this->post('/login', [
-            'username' => 'XI TKJ 1',
+            'username' => 'XII TKJ 1',
             'password' => 'impen ngawi',
         ]);
 
