@@ -10,13 +10,13 @@ class StudentSeeder extends Seeder
     public function run(): void
     {
         $students = [
-            ['name' => 'Ahmad Fauzi', 'nomor_absen' => 1],
-            ['name' => 'Aisyah Putri', 'nomor_absen' => 2],
-            ['name' => 'Bayu Pratama', 'nomor_absen' => 3],
-            ['name' => 'Citra Dewi', 'nomor_absen' => 4],
-            ['name' => 'Dimas Arya', 'nomor_absen' => 5],
-            ['name' => 'Eka Sari', 'nomor_absen' => 6],
-            ['name' => 'Fajar Nugroho', 'nomor_absen' => 7],
+            ['name' => 'Abdul Rakha', 'nomor_absen' => 1],
+            ['name' => 'Ahmad AlBukhari', 'nomor_absen' => 2],
+            ['name' => 'Ahmad Rifai', 'nomor_absen' => 3],
+            ['name' => 'Ahnaf Fathir', 'nomor_absen' => 4],
+            ['name' => 'Ajeng Rindi', 'nomor_absen' => 5],
+            ['name' => 'Amin Alhi', 'nomor_absen' => 6],
+            ['name' => 'Atep', 'nomor_absen' => 7],
             ['name' => 'Gita Nanda', 'nomor_absen' => 8],
             ['name' => 'Hendra Wijaya', 'nomor_absen' => 9],
             ['name' => 'Indah Permata', 'nomor_absen' => 10],
