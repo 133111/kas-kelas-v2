@@ -7,6 +7,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\DeployController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -43,6 +44,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::post('/_deploy/run', DeployController::class)->name('deploy.run');
 
 require __DIR__.'/auth.php';
 

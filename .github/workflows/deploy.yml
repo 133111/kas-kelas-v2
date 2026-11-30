@@ -4,68 +4,105 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy via SSH
+  build-and-deploy:
+    name: Build, Test & Deploy via FTPS
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: kas_kelas_testing
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=10
 
     steps:
       - name: 📦 Checkout code
         uses: actions/checkout@v4
 
-      - name: 🔑 Setup SSH
-        uses: webfactory/ssh-agent@v0.9.0
+      - name: 🐘 Setup PHP 8.5
+        uses: shivammathur/setup-php@v2
         with:
-          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          php-version: '8.5'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, bcmath, fileinfo
+          coverage: none
 
-      - name: 🌐 Add server to known_hosts
+      - name: 🟢 Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: 📦 Install Composer dependencies (with dev for tests)
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: 🎨 Install NPM dependencies & build frontend
         run: |
-          ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+          npm ci --no-audit
+          npm run build
 
-      - name: 🚀 Deploy to server
+      - name: 🧪 Run Laravel test suite
         env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: kas_kelas_testing
+          DB_USERNAME: root
+          DB_PASSWORD: root
         run: |
-          ssh -p $SSH_PORT $SSH_USER@$SSH_HOST "bash -s" << 'EOF'
-            set -e
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+          rm -f .env
 
-            echo "📂 Pindah ke folder project..."
-            cd $DEPLOY_PATH
+      - name: 📦 Re-install Composer dependencies (production only)
+        run: |
+          rm -rf vendor
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
 
-            echo "🔄 Git pull latest changes..."
-            git pull origin master
+      - name: 🚀 Deploy to AnymHost via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: ${{ secrets.FTP_PORT || '21' }}
+          protocol: ftps
+          security: loose
+          server-dir: ${{ secrets.FTP_SERVER_DIR || './' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .env
+            .env.*
+            !.env.example
+            storage/**
+            bootstrap/cache/*.php
+            tests/**
+            phpunit.xml
+            .github/**
 
-            echo "📦 Install/update Composer dependencies..."
-            composer install --no-dev --optimize-autoloader --no-interaction
-
-            echo "🎨 Build frontend assets..."
-            npm ci --no-audit
-            npm run build
-
-            echo "🗃️ Jalankan migrasi database..."
-            php artisan migrate --force
-
-            echo "🧹 Clear dan rebuild cache..."
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
-            php artisan event:cache
-
-            echo "🔗 Pastikan storage link ada..."
-            php artisan storage:link --force 2>/dev/null || true
-
-            echo "✅ Deploy selesai!"
-          EOF
-
-      - name: 📢 Notify success
-        if: success()
-        run: echo "✅ Deploy ke hannxyz.my.id berhasil! Commit $(git rev-parse --short HEAD)"
-
-      - name: 📢 Notify failure
-        if: failure()
-        run: echo "❌ Deploy gagal! Cek log di atas."
+      - name: 🗃️ Run remote migrations & clear cache
+        env:
+          DEPLOY_WEBHOOK_SECRET: ${{ secrets.DEPLOY_WEBHOOK_SECRET }}
+        run: |
+          if [ -n "$DEPLOY_WEBHOOK_SECRET" ]; then
+            echo "🔄 Triggering post-deploy hook..."
+            curl -fsSL -X POST "https://hannxyz.my.id/_deploy/run" \
+              -H "X-Deploy-Token: $DEPLOY_WEBHOOK_SECRET" \
+              -H "Accept: application/json"
+            echo ""
+          else
+            echo "ℹ️ DEPLOY_WEBHOOK_SECRET belum diisi, melewati migrasi otomatis."
+          fi
