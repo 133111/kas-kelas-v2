@@ -65,11 +65,6 @@ jobs:
           php artisan test
           rm -f .env
 
-      - name: 📦 Re-install Composer dependencies (production only)
-        run: |
-          rm -rf vendor
-          composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
-
       - name: 🚀 Deploy to AnymHost via FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -84,6 +79,7 @@ jobs:
             **/.git*
             **/.git*/**
             **/node_modules/**
+            vendor/**
             .env
             .env.*
             !.env.example
@@ -99,10 +95,17 @@ jobs:
         run: |
           if [ -n "$DEPLOY_WEBHOOK_SECRET" ]; then
             echo "🔄 Triggering post-deploy hook..."
-            curl -fsSL -X POST "https://hannxyz.my.id/_deploy/run" \
+            HTTP_CODE=$(curl -sS -o /tmp/deploy_resp.txt -w "%{http_code}" -X POST "https://hannxyz.my.id/_deploy/run" \
               -H "X-Deploy-Token: $DEPLOY_WEBHOOK_SECRET" \
-              -H "Accept: application/json"
+              -H "Accept: application/json" || true)
+            cat /tmp/deploy_resp.txt || true
             echo ""
+            if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+              echo "✅ Migrasi & clear cache berhasil (HTTP $HTTP_CODE)."
+            else
+              echo "⚠️ Webhook mengembalikan HTTP $HTTP_CODE. Jika ini deploy pertama sebelum composer install di server, jalankan composer install di cPanel Terminal lalu test lagi."
+              exit 1
+            fi
           else
             echo "ℹ️ DEPLOY_WEBHOOK_SECRET belum diisi, melewati migrasi otomatis."
           fi
