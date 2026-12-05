@@ -128,6 +128,65 @@ class SessionPdfReportServiceTest extends TestCase
         $this->assertStringContainsString('Tidak ada data siswa untuk filter status yang dipilih.', $absentEmptyPdf);
     }
 
+    public function test_status_filter_excludes_other_statuses_from_active_debts_section(): void
+    {
+        $service = new SessionPdfReportService();
+
+        $user = new User(['name' => 'XII TKJ 1', 'username' => 'XII TKJ 1', 'role' => 'admin']);
+        $session = new BillingSession([
+            'user_id' => 1,
+            'billing_date' => Carbon::parse('2026-12-05'),
+            'amount_per_student' => 2000,
+            'status' => 'open',
+        ]);
+        $session->id = 13;
+        $session->setRelation('user', $user);
+
+        $paidStudent = new Student(['name' => 'Siswa Lunas Test', 'nomor_absen' => 1, 'is_active' => true]);
+        $paidStudent->id = 1;
+        $unpaidStudent = new Student(['name' => 'Siswa Belum Test', 'nomor_absen' => 2, 'is_active' => true]);
+        $unpaidStudent->id = 2;
+        $absentStudent = new Student(['name' => 'Siswa Absen Test', 'nomor_absen' => 3, 'is_active' => true]);
+        $absentStudent->id = 3;
+
+        $paidPayment = new Payment(['student_id' => 1, 'billing_session_id' => 13, 'amount' => 2000, 'status' => 'paid', 'paid_at' => Carbon::now()]);
+        $paidPayment->setRelation('student', $paidStudent);
+
+        $unpaidPayment = new Payment(['student_id' => 2, 'billing_session_id' => 13, 'amount' => 0, 'status' => 'unpaid']);
+        $unpaidPayment->setRelation('student', $unpaidStudent);
+
+        $absentPayment = new Payment(['student_id' => 3, 'billing_session_id' => 13, 'amount' => 0, 'status' => 'absent']);
+        $absentPayment->setRelation('student', $absentStudent);
+
+        $unpaidDebt = new Debt(['student_id' => 2, 'billing_session_id' => 13, 'amount' => 2000, 'is_settled' => false]);
+        $unpaidDebt->setRelation('student', $unpaidStudent);
+        $unpaidDebt->setRelation('billingSession', $session);
+
+        $absentDebt = new Debt(['student_id' => 3, 'billing_session_id' => 13, 'amount' => 4000, 'is_settled' => false]);
+        $absentDebt->setRelation('student', $absentStudent);
+        $absentDebt->setRelation('billingSession', $session);
+
+        $allPayments = new Collection([$paidPayment, $unpaidPayment, $absentPayment]);
+        $sessionDebtsByStudent = new Collection([2 => $unpaidDebt, 3 => $absentDebt]);
+        $activeDebts = new Collection([$unpaidDebt, $absentDebt]);
+
+        $unpaidPdf = $service->renderFromData($session, $allPayments, $sessionDebtsByStudent, $activeDebts, 'unpaid');
+        $this->assertValidPdfXrefOffsets($unpaidPdf);
+        $this->assertStringContainsString('Siswa Belum Test', $unpaidPdf);
+        $this->assertStringNotContainsString('Siswa Lunas Test', $unpaidPdf);
+        $this->assertStringNotContainsString('Siswa Absen Test', $unpaidPdf);
+        $this->assertStringContainsString('RINCIAN TUNGGAKAN / HUTANG AKTIF SISWA', $unpaidPdf);
+        $this->assertStringContainsString('Belum \\(1x\\)', $unpaidPdf);
+
+        $absentPdf = $service->renderFromData($session, $allPayments, $sessionDebtsByStudent, $activeDebts, 'absent');
+        $this->assertValidPdfXrefOffsets($absentPdf);
+        $this->assertStringContainsString('Siswa Absen Test', $absentPdf);
+        $this->assertStringNotContainsString('Siswa Lunas Test', $absentPdf);
+        $this->assertStringNotContainsString('Siswa Belum Test', $absentPdf);
+        $this->assertStringContainsString('RINCIAN TUNGGAKAN / HUTANG AKTIF SISWA', $absentPdf);
+        $this->assertStringContainsString('Absen \\(2x\\)', $absentPdf);
+    }
+
     public function test_paginates_cleanly_for_many_students_with_long_names(): void
     {
         $service = new SessionPdfReportService();

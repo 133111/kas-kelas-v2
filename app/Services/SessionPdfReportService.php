@@ -148,6 +148,11 @@ class SessionPdfReportService
             ? $allPayments
             : $allPayments->where('status', $statusFilter)->values();
 
+        $filteredStudentIds = $filteredPayments->pluck('student_id')->all();
+        $displayedActiveDebts = $statusFilter === 'all'
+            ? $activeDebts
+            : $activeDebts->filter(fn (Debt $debt) => in_array($debt->student_id, $filteredStudentIds, true))->values();
+
         $sessionDateLabel = $this->formatIndonesianDate($session->billing_date);
         $printedAtLabel = now()->timezone($timezone)->format('d/m/Y H:i');
 
@@ -355,14 +360,14 @@ class SessionPdfReportService
         ];
         $this->drawRow($totalCells, 20.0, [71, 85, 105]);
 
-        // 4. Active Debts Table (if any unsettled debts exist for students in this session)
-        if (in_array($statusFilter, ['all', 'unpaid', 'absent'], true) && $activeDebts->isNotEmpty()) {
+        // 4. Active Debts Table (if any unsettled debts exist for displayed students in this session)
+        if (in_array($statusFilter, ['all', 'unpaid', 'absent'], true) && $displayedActiveDebts->isNotEmpty()) {
             $this->y += 14.0;
             $this->ensureSpace(72.0);
 
             $this->drawSectionBanner(
                 'RINCIAN TUNGGAKAN / HUTANG AKTIF SISWA',
-                'Total Tunggakan Aktif: ' . $this->formatRupiah((int) $activeDebts->sum('amount')),
+                'Total Tunggakan Aktif: ' . $this->formatRupiah((int) $displayedActiveDebts->sum('amount')),
                 [254, 226, 226],
                 [153, 27, 27],
                 [220, 38, 38]
@@ -379,7 +384,7 @@ class SessionPdfReportService
 
             $this->drawTableHeader($debtColumns, [153, 27, 27], [127, 29, 29]);
 
-            foreach ($activeDebts as $idx => $debt) {
+            foreach ($displayedActiveDebts as $idx => $debt) {
                 $debtStudentName = $debt->student?->name ?? 'Siswa #' . $debt->student_id;
                 $debtAbsen = (string) ($debt->student?->nomor_absen ?? '-');
                 $originDate = $debt->billingSession?->billing_date
@@ -425,7 +430,7 @@ class SessionPdfReportService
             }
             $debtTotalCells = [
                 [
-                    'lines' => ['TOTAL TUNGGAKAN AKTIF (' . $activeDebts->count() . ' Catatan)'],
+                    'lines' => ['TOTAL TUNGGAKAN AKTIF (' . $displayedActiveDebts->count() . ' Catatan)'],
                     'width' => $debtColumns[0]['width'] + $debtColumns[1]['width'] + $debtColumns[2]['width'] + $debtColumns[3]['width'],
                     'align' => 'left',
                     'fill' => [254, 226, 226],
@@ -434,7 +439,7 @@ class SessionPdfReportService
                     'size' => 8.2,
                 ],
                 [
-                    'lines' => [$this->formatRupiah((int) $activeDebts->sum('amount'))],
+                    'lines' => [$this->formatRupiah((int) $displayedActiveDebts->sum('amount'))],
                     'width' => $debtColumns[4]['width'],
                     'align' => 'right',
                     'fill' => [254, 226, 226],
