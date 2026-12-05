@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 
 export default function GuestLayout({ children }) {
     return (
-        <div className="flex min-h-screen flex-col items-center bg-dark-bg justify-center pt-6 sm:pt-0 relative overflow-hidden select-none font-sans">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-dark-bg px-4 py-8 relative overflow-x-hidden select-none font-sans">
             {/* Background glowing gradients & orbs */}
             <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-teal-400/[0.08] blur-[120px] pointer-events-none animate-float-slow" />
             <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] rounded-full bg-indigo-400/[0.08] blur-[120px] pointer-events-none animate-float-reverse" />
@@ -55,7 +55,7 @@ export default function GuestLayout({ children }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.8 }}
-                className="absolute bottom-6 z-10 text-[10px] font-semibold text-gray-500 uppercase tracking-widest"
+                className="mt-8 z-10 text-[10px] font-semibold text-gray-500 uppercase tracking-widest text-center"
             >
                 &copy; 2026 Kas Kelas Dashboard
             </motion.div>

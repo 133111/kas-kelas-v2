@@ -37,7 +37,8 @@ export default function Login({ status, turnstileSiteKey }) {
             widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
                 sitekey: turnstileSiteKey,
                 action: 'login',
-                theme: 'dark',
+                theme: 'light',
+                size: 'flexible',
                 callback: (token) => {
                     setData('cf-turnstile-response', token);
                 },
@@ -127,7 +128,7 @@ export default function Login({ status, turnstileSiteKey }) {
                 initial="hidden"
                 animate="show"
                 onSubmit={submit} 
-                className="space-y-6"
+                className="space-y-5"
             >
                 <div>
                     <motion.h2 variants={itemVariants} className="text-xl font-bold text-gray-100 mb-1">Selamat Datang Kembali</motion.h2>
@@ -203,6 +204,7 @@ export default function Login({ status, turnstileSiteKey }) {
                 <motion.div variants={itemVariants} className="pt-1">
                     <div
                         ref={turnstileRef}
+                        className="w-full"
                         data-sitekey={turnstileSiteKey}
                         data-action="login"
                     />
@@ -214,7 +216,7 @@ export default function Login({ status, turnstileSiteKey }) {
                 </motion.div>
 
                 {/* Submit button */}
-                <motion.div variants={itemVariants} className="pt-4">
+                <motion.div variants={itemVariants} className="pt-2">
                     <button
                         type="submit"
                         disabled={processing || isSuccess}
