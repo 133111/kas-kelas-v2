@@ -45,8 +45,10 @@ class KasKelasFeatureTest extends TestCase
         $this->assertNotNull($session);
         $createResponse->assertRedirect(route('billing.show', $session->id));
 
-        // Check payments created for students
-        $this->assertEquals(Student::where('is_active', true)->count(), Payment::where('billing_session_id', $session->id)->count());
+        // Check payments and initial 1x debts created for students
+        $activeStudentsCount = Student::where('is_active', true)->count();
+        $this->assertEquals($activeStudentsCount, Payment::where('billing_session_id', $session->id)->count());
+        $this->assertEquals($activeStudentsCount, Debt::where('billing_session_id', $session->id)->where('amount', 2000)->where('is_settled', false)->count());
     }
 
     public function test_billing_show_and_payment_actions(): void
@@ -82,7 +84,7 @@ class KasKelasFeatureTest extends TestCase
             'amount' => 2000,
         ]);
 
-        // Absent payment creates debt
+        // Absent payment creates/updates debt to 2x (4000)
         $absentResponse = $this->actingAs($this->user)->post("/billing/{$session->id}/pay/{$student->id}", [
             'status' => 'absent',
         ]);
@@ -91,6 +93,19 @@ class KasKelasFeatureTest extends TestCase
             'student_id' => $student->id,
             'billing_session_id' => $session->id,
             'amount' => 4000,
+            'is_settled' => false,
+        ]);
+
+        // Changing back to unpaid ('Belum') sets debt to 1x (2000) without duplicating rows
+        $unpaidResponse = $this->actingAs($this->user)->post("/billing/{$session->id}/pay/{$student->id}", [
+            'status' => 'unpaid',
+        ]);
+        $unpaidResponse->assertSessionHas('success');
+        $this->assertEquals(1, Debt::where('billing_session_id', $session->id)->where('student_id', $student->id)->where('is_settled', false)->count());
+        $this->assertDatabaseHas('debts', [
+            'student_id' => $student->id,
+            'billing_session_id' => $session->id,
+            'amount' => 2000,
             'is_settled' => false,
         ]);
 
@@ -166,6 +181,26 @@ class KasKelasFeatureTest extends TestCase
         $settleResponse = $this->actingAs($this->user)->post("/debts/{$debt->id}/settle");
         $settleResponse->assertSessionHas('success');
         $this->assertTrue($debt->fresh()->is_settled);
+
+        // Settling an unpaid ('Belum') debt also marks the session payment as paid
+        $student2 = Student::skip(1)->first();
+        $unpaidPayment = Payment::create([
+            'student_id' => $student2->id,
+            'billing_session_id' => $session->id,
+            'amount' => 0,
+            'status' => 'unpaid',
+        ]);
+        $unpaidDebt = Debt::create([
+            'student_id' => $student2->id,
+            'billing_session_id' => $session->id,
+            'amount' => 2000,
+            'is_settled' => false,
+        ]);
+
+        $this->actingAs($this->user)->post("/debts/{$unpaidDebt->id}/settle")->assertSessionHas('success');
+        $this->assertTrue($unpaidDebt->fresh()->is_settled);
+        $this->assertEquals('paid', $unpaidPayment->fresh()->status);
+        $this->assertEquals(2000, $unpaidPayment->fresh()->amount);
     }
 
     public function test_reports_can_be_rendered(): void

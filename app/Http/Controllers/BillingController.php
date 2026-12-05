@@ -8,8 +8,10 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Student;
 use App\Models\Transaction;
+use App\Services\SessionPdfReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 
@@ -67,7 +69,7 @@ class BillingController extends Controller
                 'notes' => $request->notes,
             ]);
 
-            // Create payment records for all active students
+            // Create payment & initial 1x debt records for all active students
             $students = Student::where('is_active', true)->get();
             foreach ($students as $student) {
                 Payment::create([
@@ -75,6 +77,13 @@ class BillingController extends Controller
                     'billing_session_id' => $session->id,
                     'amount' => 0,
                     'status' => 'unpaid',
+                ]);
+
+                Debt::create([
+                    'student_id' => $student->id,
+                    'billing_session_id' => $session->id,
+                    'amount' => $session->amount_per_student,
+                    'is_settled' => false,
                 ]);
             }
 
@@ -109,19 +118,32 @@ class BillingController extends Controller
 
         // Get active debts for students in this session
         $studentIds = $payments->pluck('student_id');
-        $debts = Debt::where('is_settled', false)
+        $rawDebts = Debt::where('is_settled', false)
             ->whereIn('student_id', $studentIds)
             ->with(['student', 'billingSession'])
+            ->get();
+
+        $debtPaymentsByKey = Payment::whereIn('billing_session_id', $rawDebts->pluck('billing_session_id')->unique())
+            ->whereIn('student_id', $rawDebts->pluck('student_id')->unique())
             ->get()
-            ->map(function ($debt) {
-                return [
-                    'id' => $debt->id,
-                    'student_id' => $debt->student_id,
-                    'student_name' => $debt->student->name,
-                    'amount' => $debt->amount,
-                    'from_session_date' => $debt->billingSession->billing_date->format('d M Y'),
-                ];
-            });
+            ->keyBy(fn ($p) => $p->billing_session_id . '_' . $p->student_id);
+
+        $debts = $rawDebts->map(function ($debt) use ($debtPaymentsByKey) {
+            $relatedPayment = $debtPaymentsByKey->get($debt->billing_session_id . '_' . $debt->student_id);
+            $statusType = $relatedPayment?->status;
+            if (! in_array($statusType, ['unpaid', 'absent'], true)) {
+                $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
+            }
+
+            return [
+                'id' => $debt->id,
+                'student_id' => $debt->student_id,
+                'student_name' => $debt->student->name,
+                'amount' => $debt->amount,
+                'from_session_date' => $debt->billingSession->billing_date->format('d M Y'),
+                'status_type' => $statusType,
+            ];
+        });
 
         $sessionData = [
             'id' => $session->id,
@@ -182,43 +204,50 @@ class BillingController extends Controller
             }
 
             // If changing to paid
-            if ($newStatus === 'paid' && $oldStatus !== 'paid') {
-                $payment->update([
-                    'status' => 'paid',
-                    'amount' => $session->amount_per_student,
-                    'paid_at' => now(),
-                ]);
-
-                // Cek apakah sudah ada debt yang settled untuk student+session ini
-                $hasSettledDebt = Debt::where('billing_session_id', $sessionId)
-                    ->where('student_id', $studentId)
-                    ->where('is_settled', true)
-                    ->exists();
-
-                // Hanya buat transaction jika belum ada settled debt (hindari double income)
-                if (!$hasSettledDebt) {
-                    Transaction::create([
-                        'type' => 'income',
+            if ($newStatus === 'paid') {
+                if ($oldStatus !== 'paid') {
+                    $payment->update([
+                        'status' => 'paid',
                         'amount' => $session->amount_per_student,
-                        'description' => "Kas dari {$payment->student->name}",
-                        'category' => 'kas',
-                        'billing_session_id' => $sessionId,
-                        'student_id' => $studentId,
-                        'transaction_date' => now()->toDateString(),
+                        'paid_at' => now(),
                     ]);
-                }
-            }
 
-            // If changing from absent, remove the debt
-            if ($oldStatus === 'absent' && $newStatus !== 'absent') {
+                    // Cek apakah sudah ada debt yang settled untuk student+session ini
+                    $hasSettledDebt = Debt::where('billing_session_id', $sessionId)
+                        ->where('student_id', $studentId)
+                        ->where('is_settled', true)
+                        ->exists();
+
+                    // Hanya buat transaction jika belum ada settled debt (hindari double income)
+                    if (!$hasSettledDebt) {
+                        Transaction::create([
+                            'type' => 'income',
+                            'amount' => $session->amount_per_student,
+                            'description' => "Kas dari {$payment->student->name}",
+                            'category' => 'kas',
+                            'billing_session_id' => $sessionId,
+                            'student_id' => $studentId,
+                            'transaction_date' => now()->toDateString(),
+                        ]);
+                    }
+                }
+
+                // Hapus hutang aktif (baik dari status Belum maupun Absen) karena sudah lunas
                 Debt::where('billing_session_id', $sessionId)
                     ->where('student_id', $studentId)
                     ->where('is_settled', false)
                     ->delete();
+
+                return;
             }
 
-            // If marking as absent, create a debt
-            if ($newStatus === 'absent' && $oldStatus !== 'absent') {
+            $unsettledDebt = Debt::where('billing_session_id', $sessionId)
+                ->where('student_id', $studentId)
+                ->where('is_settled', false)
+                ->first();
+
+            // If marking as absent, create or update debt to 2x (multiplier)
+            if ($newStatus === 'absent') {
                 $payment->update([
                     'status' => 'absent',
                     'amount' => 0,
@@ -226,22 +255,47 @@ class BillingController extends Controller
                 ]);
 
                 $debtMultiplier = (int) Setting::getValue('debt_multiplier', 2);
+                $absentDebtAmount = $session->amount_per_student * $debtMultiplier;
 
-                Debt::create([
-                    'student_id' => $studentId,
-                    'billing_session_id' => $sessionId,
-                    'amount' => $session->amount_per_student * $debtMultiplier,
-                    'is_settled' => false,
-                ]);
+                if ($unsettledDebt) {
+                    $unsettledDebt->update(['amount' => $absentDebtAmount]);
+                } else {
+                    Debt::create([
+                        'student_id' => $studentId,
+                        'billing_session_id' => $sessionId,
+                        'amount' => $absentDebtAmount,
+                        'is_settled' => false,
+                    ]);
+                }
+
+                return;
             }
 
-            // If just unpaid
+            // If marking as unpaid (Belum), create or update debt to 1x normal billing amount
             if ($newStatus === 'unpaid') {
                 $payment->update([
                     'status' => 'unpaid',
                     'amount' => 0,
                     'paid_at' => null,
                 ]);
+
+                if ($unsettledDebt) {
+                    $unsettledDebt->update(['amount' => $session->amount_per_student]);
+                } else {
+                    $hasSettledDebt = Debt::where('billing_session_id', $sessionId)
+                        ->where('student_id', $studentId)
+                        ->where('is_settled', true)
+                        ->exists();
+
+                    if (!$hasSettledDebt) {
+                        Debt::create([
+                            'student_id' => $studentId,
+                            'billing_session_id' => $sessionId,
+                            'amount' => $session->amount_per_student,
+                            'is_settled' => false,
+                        ]);
+                    }
+                }
             }
         });
 
@@ -277,5 +331,29 @@ class BillingController extends Controller
 
         return redirect()->route('billing.index')
             ->with('success', 'Sesi penagihan dihapus.');
+    }
+
+    public function exportPdf(Request $request, $id, SessionPdfReportService $pdfService): Response
+    {
+        $session = BillingSession::with('user')->findOrFail($id);
+
+        $statusFilter = (string) $request->query('status', 'all');
+        if (! in_array($statusFilter, ['all', 'paid', 'unpaid', 'absent'], true)) {
+            $statusFilter = 'all';
+        }
+
+        $pdfBinary = $pdfService->generate($session, $statusFilter);
+        $dateSlug = $session->billing_date->format('Y-m-d');
+        $suffix = $statusFilter === 'all' ? '' : "-{$statusFilter}";
+        $filename = "laporan-kas-kelas-sesi-{$dateSlug}{$suffix}.pdf";
+
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "{$disposition}; filename=\"{$filename}\"",
+            'Content-Length' => (string) strlen($pdfBinary),
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        ]);
     }
 }

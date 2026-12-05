@@ -216,12 +216,23 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                     {debt.student_nis}
                                                 </td>
                                                 <td className="py-4 px-4 text-xs text-gray-400 font-semibold">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <Calendar className="w-3.5 h-3.5 text-gray-500" />
-                                                        Sesi {debt.session_date}
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="flex items-center gap-1.5">
+                                                            <Calendar className="w-3.5 h-3.5 text-gray-500" />
+                                                            Sesi {debt.session_date}
+                                                        </span>
+                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                            debt.status_type === 'absent'
+                                                                ? 'bg-rose-500/15 text-rose-500'
+                                                                : 'bg-amber-500/15 text-amber-600'
+                                                        }`}>
+                                                            {debt.status_type === 'absent' ? 'Absen (2x)' : 'Belum (1x)'}
+                                                        </span>
                                                     </div>
                                                 </td>
-                                                <td className="py-4 px-4 text-right font-black text-rose-400 group-hover:scale-105 transition-transform origin-right">
+                                                <td className={`py-4 px-4 text-right font-black group-hover:scale-105 transition-transform origin-right ${
+                                                    debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'
+                                                }`}>
                                                     {formatIDR(debt.amount)}
                                                 </td>
                                                 <td className="py-4 px-6 text-center relative z-20">

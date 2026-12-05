@@ -48,7 +48,8 @@ export default function AppLayout({ children, header }) {
         { name: 'Daftar Siswa', icon: Users, href: '/students', active: currentRoute.startsWith('/students') },
         { name: 'Tunggakan / Hutang', icon: AlertTriangle, href: '/debts', active: currentRoute.startsWith('/debts') },
         { name: 'Laporan', icon: BarChart3, href: '/reports', active: currentRoute.startsWith('/reports') },
-        { name: 'History Log', icon: Terminal, href: '/login-logs', active: currentRoute.startsWith('/login-logs') }
+        { name: 'History Log', icon: Terminal, href: '/login-logs', active: currentRoute.startsWith('/login-logs') },
+        { name: 'Pengaturan', icon: Settings, href: '/settings', active: currentRoute.startsWith('/settings') }
     ];
 
     // Page transition variants

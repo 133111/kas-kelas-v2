@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,13 +18,31 @@ import {
     XCircle,
     UserMinus,
     Percent,
-    Sparkles
+    Sparkles,
+    Printer,
+    FileDown,
+    FileSpreadsheet,
+    ChevronDown
 } from 'lucide-react';
 
 export default function Show({ session, payments, debts }) {
     const [processing, setProcessing] = useState(false);
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'paid', 'unpaid', 'absent'
+    const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
+    const [pdfScope, setPdfScope] = useState('all'); // 'all', 'paid', 'unpaid', 'absent'
+    const pdfMenuRef = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (pdfMenuRef.current && !pdfMenuRef.current.contains(event.target)) {
+                setPdfMenuOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     const formatIDR = (value) => {
         return new Intl.NumberFormat('id-ID', {
@@ -104,21 +122,113 @@ export default function Show({ session, payments, debts }) {
                         Kembali ke Sesi
                     </Link>
 
-                    {session.status === 'open' ? (
-                        <button
-                            onClick={handleCloseSession}
-                            disabled={processing}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 hover:border-amber-500/40 font-bold text-sm shadow-md transition-all active:scale-95 shrink-0"
-                        >
-                            <Lock className="w-4 h-4" />
-                            Tutup Sesi Penagihan
-                        </button>
-                    ) : (
-                        <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gray-500/10 text-gray-400 border border-gray-500/20 font-bold text-sm select-none">
-                            <Lock className="w-4 h-4" />
-                            Sesi Terkunci
-                        </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+                        {/* Cetak Laporan PDF (Format Tabel Excel) */}
+                        <div ref={pdfMenuRef} className="relative inline-flex items-stretch">
+                            <a
+                                href={`/billing/${session.id}/pdf?status=${pdfScope}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-l-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
+                                title="Cetak Laporan Kas Kelas PDF (Format Tabel Excel)"
+                            >
+                                <Printer className="w-4 h-4" />
+                                <span>Cetak PDF</span>
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => setPdfMenuOpen((prev) => !prev)}
+                                className="inline-flex items-center px-2.5 py-2.5 rounded-r-xl bg-emerald-700 hover:bg-emerald-800 text-white border-l border-emerald-500/40 shadow-md shadow-emerald-600/20 transition-all"
+                                title="Opsi & Filter Cetak PDF"
+                                aria-expanded={pdfMenuOpen}
+                                aria-label="Toggle Opsi Cetak PDF"
+                            >
+                                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${pdfMenuOpen ? 'rotate-180' : ''}`} />
+                            </button>
+
+                            <AnimatePresence>
+                                {pdfMenuOpen && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                        transition={{ duration: 0.15 }}
+                                        className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-dark-card border border-dark-border shadow-2xl p-4 z-40 space-y-3"
+                                    >
+                                        <div className="flex items-center gap-2 pb-2 border-b border-dark-border/60">
+                                            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600">
+                                                <FileSpreadsheet className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <p className="text-xs font-extrabold text-gray-100">Laporan PDF Tabel Excel</p>
+                                                <p className="text-[10px] text-gray-400">Pilih data siswa yang ingin dicetak</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            {[
+                                                { id: 'all', label: 'Semua Status (Bayar, Belum, Absen)' },
+                                                { id: 'paid', label: 'Hanya Siswa Lunas' },
+                                                { id: 'unpaid', label: 'Hanya Siswa Belum Bayar' },
+                                                { id: 'absent', label: 'Hanya Siswa Absen / Hutang' },
+                                            ].map((opt) => (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    onClick={() => setPdfScope(opt.id)}
+                                                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
+                                                        pdfScope === opt.id
+                                                            ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/30'
+                                                            : 'text-gray-300 hover:bg-dark-surface border border-transparent'
+                                                    }`}
+                                                >
+                                                    <span>{opt.label}</span>
+                                                    {pdfScope === opt.id && <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="pt-2 border-t border-dark-border/60 grid grid-cols-2 gap-2">
+                                            <a
+                                                href={`/billing/${session.id}/pdf?status=${pdfScope}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                onClick={() => setPdfMenuOpen(false)}
+                                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
+                                            >
+                                                <Printer className="w-3.5 h-3.5" />
+                                                Buka / Cetak
+                                            </a>
+                                            <a
+                                                href={`/billing/${session.id}/pdf?status=${pdfScope}&download=1`}
+                                                onClick={() => setPdfMenuOpen(false)}
+                                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-dark-surface hover:bg-dark-border/50 text-gray-200 border border-dark-border text-xs font-bold transition-all"
+                                            >
+                                                <FileDown className="w-3.5 h-3.5" />
+                                                Unduh PDF
+                                            </a>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        {session.status === 'open' ? (
+                            <button
+                                onClick={handleCloseSession}
+                                disabled={processing}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 hover:border-amber-500/40 font-bold text-sm shadow-md transition-all active:scale-95 shrink-0"
+                            >
+                                <Lock className="w-4 h-4" />
+                                Tutup Sesi Penagihan
+                            </button>
+                        ) : (
+                            <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gray-500/10 text-gray-400 border border-gray-500/20 font-bold text-sm select-none">
+                                <Lock className="w-4 h-4" />
+                                Sesi Terkunci
+                            </span>
+                        )}
+                    </div>
                 </div>
 
                 {/* Dashboard Stats */}
@@ -314,13 +424,13 @@ export default function Show({ session, payments, debts }) {
                     {/* Sidebar section: Outstanding Debts (1/3 col) */}
                     <div className="space-y-6">
                         {/* Information Warning Box */}
-                        <div className="p-5 rounded-2xl bg-gradient-to-tr from-rose-500/15 to-red-500/5 border border-rose-500/20 text-rose-400 space-y-2.5">
+                        <div className="p-5 rounded-2xl bg-gradient-to-tr from-rose-500/15 to-amber-500/5 border border-rose-500/20 text-rose-400 space-y-2.5">
                             <div className="flex items-center gap-2 font-bold text-sm">
                                 <AlertTriangle className="w-5 h-5 shrink-0" />
-                                <h4>Aturan Hutang Absen</h4>
+                                <h4>Aturan Hutang &amp; Tunggakan</h4>
                             </div>
                             <p className="text-xs leading-relaxed text-gray-400 font-medium">
-                                Siswa yang ditandai <span className="text-rose-400 font-bold">Absen</span> tidak dibebankan iuran kas hari ini, tetapi otomatis memicu pencatatan hutang/tunggakan sebesar <span className="text-rose-400 font-bold">2 kali lipat</span> (Rp 4.000) yang ditagihkan di sesi selanjutnya.
+                                Siswa berstatus <span className="text-amber-500 font-bold">Belum</span> otomatis masuk ke daftar hutang sebesar <span className="text-amber-500 font-bold">1x nominal sesi</span> ({formatIDR(session.amount_per_student)}), sedangkan siswa berstatus <span className="text-rose-400 font-bold">Absen</span> dikenakan tunggakan <span className="text-rose-400 font-bold">2 kali lipat</span> ({formatIDR(session.amount_per_student * 2)}).
                             </p>
                         </div>
 
@@ -331,7 +441,7 @@ export default function Show({ session, payments, debts }) {
                                     <Sparkles className="w-5 h-5 text-accent-indigo" />
                                     Daftar Hutang / Tunggakan
                                 </h3>
-                                <p className="text-xs text-gray-500 mt-1">Daftar tunggakan aktif yang harus dilunasi siswa</p>
+                                <p className="text-xs text-gray-500 mt-1">Daftar tunggakan aktif (Belum 1x &amp; Absen 2x) yang harus dilunasi</p>
                             </div>
 
                             <div className="space-y-3.5 max-h-[420px] overflow-y-auto pr-1">
@@ -342,10 +452,19 @@ export default function Show({ session, payments, debts }) {
                                         <div key={debt.id} className="p-3.5 rounded-xl bg-dark-surface/50 border border-dark-border/40 flex items-center justify-between gap-3 group">
                                             <div className="min-w-0 space-y-0.5">
                                                 <p className="text-sm font-bold text-gray-200 truncate">{debt.student_name}</p>
-                                                <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500">
                                                     <span>Sesi: {debt.from_session_date}</span>
+                                                    <span className={`px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
+                                                        debt.status_type === 'absent'
+                                                            ? 'bg-rose-500/15 text-rose-500'
+                                                            : 'bg-amber-500/15 text-amber-600'
+                                                    }`}>
+                                                        {debt.status_type === 'absent' ? 'Absen 2x' : 'Belum 1x'}
+                                                    </span>
                                                 </div>
-                                                <p className="text-xs font-black text-rose-400 mt-1">{formatIDR(debt.amount)}</p>
+                                                <p className={`text-xs font-black mt-1 ${debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'}`}>
+                                                    {formatIDR(debt.amount)}
+                                                </p>
                                             </div>
 
                                             <button

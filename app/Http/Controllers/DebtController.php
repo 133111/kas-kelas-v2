@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Debt;
+use App\Models\Payment;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,22 +13,35 @@ class DebtController extends Controller
 {
     public function index()
     {
-        $debts = Debt::with(['student', 'billingSession'])
+        $rawDebts = Debt::with(['student', 'billingSession'])
             ->where('is_settled', false)
             ->latest()
+            ->get();
+
+        $paymentsByKey = Payment::whereIn('billing_session_id', $rawDebts->pluck('billing_session_id')->unique())
+            ->whereIn('student_id', $rawDebts->pluck('student_id')->unique())
             ->get()
-            ->map(function ($debt) {
-                return [
-                    'id' => $debt->id,
-                    'student_id' => $debt->student_id,
-                    'student_name' => $debt->student->name,
-                    'student_nis' => $debt->student->nis,
-                    'nomor_absen' => $debt->student->nomor_absen,
-                    'amount' => $debt->amount,
-                    'session_date' => $debt->billingSession->billing_date->format('d M Y'),
-                    'created_at' => $debt->created_at->format('d M Y'),
-                ];
-            });
+            ->keyBy(fn ($p) => $p->billing_session_id . '_' . $p->student_id);
+
+        $debts = $rawDebts->map(function ($debt) use ($paymentsByKey) {
+            $relatedPayment = $paymentsByKey->get($debt->billing_session_id . '_' . $debt->student_id);
+            $statusType = $relatedPayment?->status;
+            if (! in_array($statusType, ['unpaid', 'absent'], true)) {
+                $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
+            }
+
+            return [
+                'id' => $debt->id,
+                'student_id' => $debt->student_id,
+                'student_name' => $debt->student->name,
+                'student_nis' => $debt->student->nis,
+                'nomor_absen' => $debt->student->nomor_absen,
+                'amount' => $debt->amount,
+                'session_date' => $debt->billingSession->billing_date->format('d M Y'),
+                'created_at' => $debt->created_at->format('d M Y'),
+                'status_type' => $statusType,
+            ];
+        });
 
         $totalDebt = Debt::where('is_settled', false)->sum('amount');
         $totalDebtors = Debt::where('is_settled', false)->distinct('student_id')->count('student_id');
@@ -49,6 +63,18 @@ class DebtController extends Controller
                 'settled_at' => now(),
             ]);
 
+            $payment = Payment::where('billing_session_id', $debt->billing_session_id)
+                ->where('student_id', $debt->student_id)
+                ->first();
+
+            if ($payment && $payment->status === 'unpaid') {
+                $payment->update([
+                    'status' => 'paid',
+                    'amount' => $debt->amount,
+                    'paid_at' => now(),
+                ]);
+            }
+
             // Create income transaction for settled debt
             Transaction::create([
                 'type' => 'income',
@@ -56,6 +82,7 @@ class DebtController extends Controller
                 'description' => "Pelunasan hutang {$debt->student->name}",
                 'category' => 'hutang_lunas',
                 'billing_session_id' => $debt->billing_session_id,
+                'student_id' => $debt->student_id,
                 'transaction_date' => now()->toDateString(),
             ]);
         });

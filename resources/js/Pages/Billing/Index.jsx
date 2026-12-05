@@ -11,7 +11,8 @@ import {
     Trash2, 
     AlertTriangle,
     X,
-    CheckCircle2
+    CheckCircle2,
+    Printer
 } from 'lucide-react';
 
 export default function Index({ sessions }) {
@@ -199,13 +200,28 @@ export default function Index({ sessions }) {
                                         </div>
                                     </div>
 
-                                    <Link
-                                        href={`/billing/${session.id}`}
-                                        className="relative z-10 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-dark-surface hover:bg-dark-surface/80 border border-dark-border hover:border-dark-border/80 text-xs font-bold text-gray-300 hover:text-white transition-all group/link"
-                                    >
-                                        Kelola Penagihan
-                                        <ChevronRight className="w-3.5 h-3.5 group-hover/link:translate-x-1 transition-transform" />
-                                    </Link>
+                                    <div className="relative z-10 flex items-center gap-2.5">
+                                        <Link
+                                            href={`/billing/${session.id}`}
+                                            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-dark-surface hover:bg-dark-surface/80 border border-dark-border hover:border-dark-border/80 text-xs font-bold text-gray-300 hover:text-gray-100 transition-all group/link"
+                                        >
+                                            Kelola Penagihan
+                                            <ChevronRight className="w-3.5 h-3.5 group-hover/link:translate-x-1 transition-transform" />
+                                        </Link>
+
+                                        {!isCompleted && (
+                                            <a
+                                                href={`/billing/${session.id}/pdf`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
+                                                title="Cetak Laporan Kas PDF Sesi Ini (Tabel Excel)"
+                                            >
+                                                <Printer className="w-3.5 h-3.5" />
+                                                Cetak PDF
+                                            </a>
+                                        )}
+                                    </div>
                                 </motion.div>
                             );
                         })}

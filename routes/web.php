@@ -7,6 +7,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\LoginLogController;
 use App\Http\Controllers\DeployController;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('billing', BillingController::class);
     Route::post('billing/{billing}/pay/{student}', [BillingController::class, 'updatePayment'])->name('billing.pay');
     Route::post('billing/{billing}/close', [BillingController::class, 'close'])->name('billing.close');
+    Route::get('billing/{billing}/pdf', [BillingController::class, 'exportPdf'])->name('billing.pdf');
     
     // Transactions
     Route::resource('transactions', TransactionController::class);
@@ -41,6 +43,9 @@ Route::middleware('auth')->group(function () {
     // Login History Logs
     Route::get('login-logs', [LoginLogController::class, 'index'])->name('login-logs.index');
     Route::get('login-logs/download', [LoginLogController::class, 'download'])->name('login-logs.download');
+
+    // Settings & PWA
+    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
 
 });
 
