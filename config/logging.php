@@ -129,4 +129,6 @@ return [
 
     ],
 
+    'login_history_path' => env('LOGIN_HISTORY_PATH', storage_path('logs/login-history.txt')),
+
 ];

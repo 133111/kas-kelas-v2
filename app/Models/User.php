@@ -29,6 +29,11 @@ class User extends Authenticatable
         return $this->hasMany(BillingSession::class);
     }
 
+    public function loginLogs()
+    {
+        return $this->hasMany(LoginLog::class);
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

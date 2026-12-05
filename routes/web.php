@@ -7,6 +7,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\LoginLogController;
 use App\Http\Controllers\DeployController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,10 @@ Route::middleware('auth')->group(function () {
     
     // Reports
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+
+    // Login History Logs
+    Route::get('login-logs', [LoginLogController::class, 'index'])->name('login-logs.index');
+    Route::get('login-logs/download', [LoginLogController::class, 'download'])->name('login-logs.download');
 
 });
 
