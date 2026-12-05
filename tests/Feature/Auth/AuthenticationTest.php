@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -145,6 +146,7 @@ class AuthenticationTest extends TestCase
 
     public function test_login_allows_localhost_hostname_in_local_environment(): void
     {
+        $this->withoutMiddleware(ValidateCsrfToken::class);
         app()->detectEnvironment(fn () => 'local');
         $this->fakeTurnstileSuccess('localhost');
         $user = User::factory()->create();
