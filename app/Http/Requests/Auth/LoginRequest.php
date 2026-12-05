@@ -30,6 +30,19 @@ class LoginRequest extends FormRequest
         return [
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
+            'cf-turnstile-response' => ['required', 'string'],
+        ];
+    }
+
+    /**
+     * Get custom validation messages for login request.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'cf-turnstile-response.required' => 'Verifikasi keamanan Turnstile wajib diselesaikan.',
         ];
     }
 

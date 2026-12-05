@@ -6,6 +6,7 @@ use App\Models\LoginLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class LoginHistoryTest extends TestCase
@@ -20,7 +21,17 @@ class LoginHistoryTest extends TestCase
 
         $this->testLogPath = storage_path('framework/testing/login-history-test.txt');
         File::delete($this->testLogPath);
-        config(['logging.login_history_path' => $this->testLogPath]);
+        config([
+            'logging.login_history_path' => $this->testLogPath,
+            'services.turnstile.secret_key' => 'test-secret-key',
+        ]);
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'hostname' => 'hannxyz.my.id',
+            ], 200),
+        ]);
     }
 
     protected function tearDown(): void
@@ -43,6 +54,7 @@ class LoginHistoryTest extends TestCase
         ])->post('/login', [
             'username' => 'bendahara',
             'password' => 'password',
+            'cf-turnstile-response' => 'valid-turnstile-token',
         ]);
 
         $this->assertAuthenticatedAs($user);
@@ -74,6 +86,7 @@ class LoginHistoryTest extends TestCase
         $this->post('/login', [
             'username' => 'bendahara',
             'password' => 'wrong-password',
+            'cf-turnstile-response' => 'valid-turnstile-token',
         ]);
 
         $this->assertGuest();
@@ -92,6 +105,7 @@ class LoginHistoryTest extends TestCase
         $this->post('/login', [
             'username' => 'XII TKJ 1',
             'password' => 'password',
+            'cf-turnstile-response' => 'valid-turnstile-token',
         ]);
 
         $response = $this->actingAs($user)->get('/login-logs');

@@ -2,16 +2,77 @@ import { Head, useForm, Link } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import { User, Lock, ArrowRight, CheckCircle2 } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-export default function Login({ status }) {
+export default function Login({ status, turnstileSiteKey }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         username: '',
         password: '',
         remember: false,
+        'cf-turnstile-response': '',
     });
     
     const [isSuccess, setIsSuccess] = useState(false);
+    const turnstileRef = useRef(null);
+    const widgetIdRef = useRef(null);
+
+    useEffect(() => {
+        if (!turnstileSiteKey || !turnstileRef.current) {
+            return;
+        }
+
+        let isCancelled = false;
+        let pollTimer = null;
+
+        const renderWidget = () => {
+            if (
+                isCancelled ||
+                !turnstileRef.current ||
+                !window.turnstile ||
+                widgetIdRef.current !== null
+            ) {
+                return;
+            }
+
+            widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+                sitekey: turnstileSiteKey,
+                action: 'login',
+                theme: 'dark',
+                callback: (token) => {
+                    setData('cf-turnstile-response', token);
+                },
+                'expired-callback': () => {
+                    setData('cf-turnstile-response', '');
+                },
+                'error-callback': () => {
+                    setData('cf-turnstile-response', '');
+                },
+            });
+        };
+
+        if (window.turnstile) {
+            renderWidget();
+        } else {
+            pollTimer = setInterval(() => {
+                if (window.turnstile) {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
+                    renderWidget();
+                }
+            }, 100);
+        }
+
+        return () => {
+            isCancelled = true;
+            if (pollTimer) {
+                clearInterval(pollTimer);
+            }
+            if (widgetIdRef.current !== null && window.turnstile) {
+                window.turnstile.remove(widgetIdRef.current);
+                widgetIdRef.current = null;
+            }
+        };
+    }, [turnstileSiteKey]);
 
     const submit = (e) => {
         e.preventDefault();
@@ -25,6 +86,10 @@ export default function Login({ status }) {
             },
             onError: () => {
                 setIsSuccess(false);
+                setData('cf-turnstile-response', '');
+                if (widgetIdRef.current !== null && window.turnstile) {
+                    window.turnstile.reset(widgetIdRef.current);
+                }
             }
         });
     };
@@ -132,6 +197,20 @@ export default function Login({ status }) {
                     <span className="text-xs font-semibold text-gray-500">
                         Khusus Pengurus Kelas
                     </span>
+                </motion.div>
+
+                {/* Cloudflare Turnstile */}
+                <motion.div variants={itemVariants} className="pt-1">
+                    <div
+                        ref={turnstileRef}
+                        data-sitekey={turnstileSiteKey}
+                        data-action="login"
+                    />
+                    {errors['cf-turnstile-response'] && (
+                        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1.5 text-xs text-rose-500 font-semibold">
+                            {errors['cf-turnstile-response']}
+                        </motion.p>
+                    )}
                 </motion.div>
 
                 {/* Submit button */}
