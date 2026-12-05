@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-function checkIsStandalone() {
+function checkIsInstalledApp() {
     if (typeof window === 'undefined') return false;
     return (
+        window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
         window.matchMedia?.('(display-mode: standalone)')?.matches ||
         window.navigator?.standalone === true
     );
@@ -22,13 +23,13 @@ export function usePwaInstall() {
     const [deferredPrompt, setDeferredPrompt] = useState(() =>
         typeof window !== 'undefined' ? window.__pwaDeferredPrompt || null : null
     );
-    const [isInstalled, setIsInstalled] = useState(() => checkIsStandalone());
+    const [isInstalled, setIsInstalled] = useState(() => checkIsInstalledApp());
     const [isIos, setIsIos] = useState(() => checkIsIos());
-    const [showIosInstructions, setShowIosInstructions] = useState(false);
+    const [showInstallGuide, setShowInstallGuide] = useState(false);
     const [isPrompting, setIsPrompting] = useState(false);
 
     useEffect(() => {
-        setIsInstalled(checkIsStandalone());
+        setIsInstalled(checkIsInstalledApp());
         setIsIos(checkIsIos());
 
         if (window.__pwaDeferredPrompt) {
@@ -51,15 +52,17 @@ export function usePwaInstall() {
             window.__pwaDeferredPrompt = null;
             setDeferredPrompt(null);
             setIsInstalled(true);
-            setShowIosInstructions(false);
+            setShowInstallGuide(false);
         };
 
-        const displayMediaQuery = window.matchMedia?.('(display-mode: standalone)');
+        const minimalUiQuery = window.matchMedia?.('(display-mode: minimal-ui)');
+        const standaloneQuery = window.matchMedia?.('(display-mode: standalone)');
         const handleDisplayModeChange = (event) => {
             if (event.matches) {
                 setIsInstalled(true);
                 setDeferredPrompt(null);
                 window.__pwaDeferredPrompt = null;
+                setShowInstallGuide(false);
             }
         };
 
@@ -67,18 +70,20 @@ export function usePwaInstall() {
         window.addEventListener('pwa-prompt-available', handlePromptAvailable);
         window.addEventListener('appinstalled', handleAppInstalled);
         window.addEventListener('pwa-app-installed', handleAppInstalled);
-        displayMediaQuery?.addEventListener?.('change', handleDisplayModeChange);
+        minimalUiQuery?.addEventListener?.('change', handleDisplayModeChange);
+        standaloneQuery?.addEventListener?.('change', handleDisplayModeChange);
 
         return () => {
             window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
             window.removeEventListener('pwa-prompt-available', handlePromptAvailable);
             window.removeEventListener('appinstalled', handleAppInstalled);
             window.removeEventListener('pwa-app-installed', handleAppInstalled);
-            displayMediaQuery?.removeEventListener?.('change', handleDisplayModeChange);
+            minimalUiQuery?.removeEventListener?.('change', handleDisplayModeChange);
+            standaloneQuery?.removeEventListener?.('change', handleDisplayModeChange);
         };
     }, []);
 
-    const canInstall = !isInstalled && (Boolean(deferredPrompt) || isIos);
+    const hasNativePrompt = Boolean(deferredPrompt);
 
     const triggerInstall = useCallback(async () => {
         if (isInstalled) return;
@@ -94,6 +99,7 @@ export function usePwaInstall() {
                     window.__pwaDeferredPrompt = null;
                     setDeferredPrompt(null);
                     setIsInstalled(true);
+                    setShowInstallGuide(false);
                 }
             } finally {
                 setIsPrompting(false);
@@ -101,18 +107,17 @@ export function usePwaInstall() {
             return;
         }
 
-        if (isIos) {
-            setShowIosInstructions((prev) => !prev);
-        }
-    }, [deferredPrompt, isInstalled, isIos]);
+        setShowInstallGuide((prev) => !prev);
+    }, [deferredPrompt, isInstalled]);
 
     return {
-        canInstall,
+        canInstall: !isInstalled,
+        hasNativePrompt,
         isInstalled,
         isIos,
         isPrompting,
-        showIosInstructions,
-        setShowIosInstructions,
+        showInstallGuide,
+        setShowInstallGuide,
         triggerInstall,
     };
 }

@@ -37,10 +37,10 @@ export default function Index({ appInfo }) {
                             </div>
                             <div>
                                 <h2 className="text-base font-extrabold text-gray-100">
-                                    Instalasi Aplikasi (PWA)
+                                    Instalasi Aplikasi Web (PWA)
                                 </h2>
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                    Pasang Kas Kelas ke layar utama HP atau desktop untuk akses cepat layar penuh tanpa bilah URL browser.
+                                    Pasang ikon berlogo Kas Kelas ke layar utama & daftar pencarian smartphone. Saat dibuka, halaman tetap me-request langsung ke browser.
                                 </p>
                             </div>
                         </div>
@@ -50,13 +50,13 @@ export default function Index({ appInfo }) {
                                 ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/20'
                                 : 'bg-dark-surface text-gray-400 border border-dark-border'
                         }`}>
-                            {isInstalled ? 'Mode Aplikasi' : 'Mode Browser'}
+                            {isInstalled ? 'Ikon App Aktif' : 'Via Browser'}
                         </span>
                     </div>
 
                     <div className="pt-2 border-t border-dark-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <p className="text-xs text-gray-400 leading-relaxed">
-                            Data kas tetap sinkron langsung dengan server secara real-time saat aplikasi dibuka.
+                            Berwujud ikon aplikasi berlogo Kas Kelas di HP (muncul di daftar aplikasi & pencarian), tetap berjalan online lewat browser.
                         </p>
                         <PwaInstallButton className="shrink-0" />
                     </div>
@@ -114,7 +114,7 @@ export default function Index({ appInfo }) {
                 {/* Security / Offline note */}
                 <div className="p-4 rounded-xl bg-dark-surface/60 border border-dark-border/60 flex items-center gap-3 text-xs text-gray-400">
                     <ShieldCheck className="w-4 h-4 text-accent-teal shrink-0" />
-                    <span>Service Worker hanya menyimpan aset statis aplikasi dan mengutamakan jaringan agar saldo kas serta status siswa selalu akurat.</span>
+                    <span>Semua halaman dan data kas selalu dimuat langsung melalui browser ke server (tanpa cache halaman offline) agar selalu sinkron.</span>
                 </div>
             </motion.div>
         </AppLayout>

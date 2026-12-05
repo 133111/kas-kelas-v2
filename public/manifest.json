@@ -2,16 +2,22 @@
     "id": "/",
     "name": "Kas Kelas Management",
     "short_name": "Kas Kelas",
-    "description": "Aplikasi manajemen uang kas kelas, penagihan per sesi, tunggakan siswa, dan laporan keuangan.",
+    "description": "Aplikasi web manajemen uang kas kelas, penagihan per sesi, tunggakan siswa, dan laporan keuangan.",
     "start_url": "/",
     "scope": "/",
-    "display": "standalone",
-    "display_override": ["standalone", "minimal-ui"],
+    "display": "minimal-ui",
+    "display_override": ["minimal-ui", "browser"],
     "orientation": "portrait-primary",
     "background_color": "#f8fafc",
     "theme_color": "#0d9488",
     "lang": "id",
     "icons": [
+        {
+            "src": "/favicon-48x48.png",
+            "sizes": "48x48",
+            "type": "image/png",
+            "purpose": "any"
+        },
         {
             "src": "/pwa-192x192.png",
             "sizes": "192x192",
@@ -23,6 +29,12 @@
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any maskable"
+        },
+        {
+            "src": "/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
         }
     ]
 }

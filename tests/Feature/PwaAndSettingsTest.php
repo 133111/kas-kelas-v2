@@ -27,7 +27,7 @@ class PwaAndSettingsTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('/manifest.json', false);
-        $response->assertSee('apple-mobile-web-app-capable', false);
+        $response->assertDontSee('apple-mobile-web-app-capable', false);
         $response->assertInertia(fn ($page) => $page
             ->component('Settings/Index')
             ->has('appInfo.name')

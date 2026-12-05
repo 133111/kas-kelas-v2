@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'kas-kelas-static-v1';
+const CACHE_VERSION = 'kas-kelas-icons-v2';
 
-const PRECACHE_ASSETS = [
+const ICON_ASSETS = [
     '/manifest.json',
     '/pwa-192x192.png',
     '/pwa-512x512.png',
@@ -14,7 +14,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(
         caches
             .open(CACHE_VERSION)
-            .then((cache) => cache.addAll(PRECACHE_ASSETS))
+            .then((cache) => cache.addAll(ICON_ASSETS))
             .then(() => self.skipWaiting())
     );
 });
@@ -34,21 +34,13 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-function isStaticAsset(pathname) {
-    if (pathname.startsWith('/build/assets/')) {
-        return true;
-    }
-
-    return PRECACHE_ASSETS.includes(pathname);
-}
-
 function offlineFallbackResponse() {
     const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kas Kelas - Sedang Offline</title>
+    <title>Kas Kelas - Koneksi Terputus</title>
     <style>
         body {
             margin: 0;
@@ -88,7 +80,7 @@ function offlineFallbackResponse() {
 <body>
     <div class="card">
         <h1>Koneksi Internet Terputus</h1>
-        <p>Kas Kelas membutuhkan koneksi internet untuk memuat data terbaru. Periksa jaringan Anda lalu coba lagi.</p>
+        <p>Kas Kelas selalu terhubung langsung ke server melalui browser. Periksa jaringan Anda lalu coba lagi.</p>
         <button onclick="window.location.reload()">Muat Ulang</button>
     </div>
 </body>
@@ -122,27 +114,23 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Cache-first only for immutable hashed Vite bundles & static PWA assets
-    if (isStaticAsset(url.pathname)) {
+    // Network-first for icons/manifest so updates are fetched when online
+    if (ICON_ASSETS.includes(url.pathname)) {
         event.respondWith(
-            caches.match(request).then((cached) => {
-                if (cached) {
-                    return cached;
-                }
-
-                return fetch(request).then((networkResponse) => {
+            fetch(request)
+                .then((networkResponse) => {
                     if (networkResponse && networkResponse.ok) {
                         const copy = networkResponse.clone();
                         caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
                     }
                     return networkResponse;
-                });
-            })
+                })
+                .catch(() => caches.match(request))
         );
         return;
     }
 
-    // Network-first for HTML page navigations so dynamic data is never stale
+    // Always request live pages directly through the browser network
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request).catch(() => offlineFallbackResponse())
