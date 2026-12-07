@@ -38,11 +38,11 @@ class ReportController extends Controller
         $monthlyTrend = [];
         for ($i = 11; $i >= 0; $i--) {
             $date = now()->subMonths($i);
-            $income = Transaction::where('type', 'income')
+            $income = (int) Transaction::where('type', 'income')
                 ->whereYear('transaction_date', $date->year)
                 ->whereMonth('transaction_date', $date->month)
                 ->sum('amount');
-            $expense = Transaction::where('type', 'expense')
+            $expense = (int) Transaction::where('type', 'expense')
                 ->whereYear('transaction_date', $date->year)
                 ->whereMonth('transaction_date', $date->month)
                 ->sum('amount');
@@ -66,7 +66,7 @@ class ReportController extends Controller
                 ];
                 return [
                     'name' => $labels[$item->category] ?? ucfirst($item->category),
-                    'value' => $item->total,
+                    'value' => (int) $item->total,
                 ];
             });
 

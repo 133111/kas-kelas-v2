@@ -208,7 +208,7 @@ export default function Index({
                                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                                         <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Total</span>
                                         <span className="text-sm font-black text-gray-200">
-                                            {formatIDR(expenseCategories.reduce((acc, c) => acc + c.value, 0))}
+                                            {formatIDR(expenseCategories.reduce((acc, c) => acc + (Number(c.value) || 0), 0))}
                                         </span>
                                     </div>
                                 </div>

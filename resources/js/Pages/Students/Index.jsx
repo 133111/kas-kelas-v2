@@ -23,12 +23,17 @@ function AnimatedCounter({ value, formatFn, duration = 1200 }) {
 
     useEffect(() => {
         if (!isInView) return;
+        const target = Number(value) || 0;
+        if (target <= 0) {
+            setDisplay(target);
+            return;
+        }
         let start = 0;
-        const step = value / (duration / 16);
+        const step = target / (duration / 16);
         const timer = setInterval(() => {
             start += step;
-            if (start >= value) {
-                setDisplay(value);
+            if (start >= target) {
+                setDisplay(target);
                 clearInterval(timer);
             } else {
                 setDisplay(Math.floor(start));
@@ -62,7 +67,7 @@ export default function Index({ students, filters }) {
     const avgDiligence = totalStudents > 0 
         ? Math.round(students.reduce((acc, student) => acc + student.payment_rate, 0) / totalStudents) 
         : 0;
-    const totalOutstandingDebt = students.reduce((acc, student) => acc + student.total_debt, 0);
+    const totalOutstandingDebt = students.reduce((acc, student) => acc + (Number(student.total_debt) || 0), 0);
 
     const getStatusColor = (rate) => {
         if (rate >= 80) return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.2)]';

@@ -88,6 +88,10 @@ class ProfileController extends Controller
      */
     private function getDeletionBlockReason(User $user, int $billingSessionsCount): ?string
     {
+        if ($user->isSuperAdmin()) {
+            return 'Akun Superadmin utama tidak dapat dihapus untuk menjaga akses penuh sistem.';
+        }
+
         if (User::count() <= 1) {
             return 'Akun satu-satunya tidak dapat dihapus karena pendaftaran akun baru ditutup.';
         }

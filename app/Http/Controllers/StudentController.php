@@ -24,7 +24,7 @@ class StudentController extends Controller
                 $totalSessions = BillingSession::count();
                 $paidCount = $student->payments()->where('status', 'paid')->count();
                 $absentCount = $student->payments()->where('status', 'absent')->count();
-                $totalDebt = $student->debts()->where('is_settled', false)->sum('amount');
+                $totalDebt = (int) $student->debts()->where('is_settled', false)->sum('amount');
 
                 return [
                     'id' => $student->id,
@@ -100,8 +100,8 @@ class StudentController extends Controller
                 'payment_rate' => $totalSessions > 0 ? round(($paidCount / $totalSessions) * 100, 1) : 0,
                 'paid_count' => $paidCount,
                 'total_sessions' => $totalSessions,
-                'total_debt' => $student->debts()->where('is_settled', false)->sum('amount'),
-                'total_paid_amount' => $student->payments()->where('status', 'paid')->sum('amount'),
+                'total_debt' => (int) $student->debts()->where('is_settled', false)->sum('amount'),
+                'total_paid_amount' => (int) $student->payments()->where('status', 'paid')->sum('amount'),
             ],
             'paymentHistory' => $paymentHistory,
             'chartData' => $chartData,

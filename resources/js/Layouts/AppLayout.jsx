@@ -18,7 +18,8 @@ import {
     CheckCircle,
     XCircle,
     Smartphone,
-    Terminal
+    Terminal,
+    ShieldCheck
 } from 'lucide-react';
 
 export default function AppLayout({ children, header }) {
@@ -28,6 +29,14 @@ export default function AppLayout({ children, header }) {
     const [toast, setToast] = useState(null);
 
     const { url: currentRoute } = usePage();
+    const isSuperAdmin = auth.user?.role === 'superadmin';
+
+    const formatRole = (role) => {
+        if (role === 'superadmin') return 'Superadmin';
+        if (role === 'admin') return 'Admin / Bendahara';
+        if (role === 'guru') return 'Guru';
+        return (role || '').replace('_', ' ');
+    };
 
     useEffect(() => {
         if (flash?.success) {
@@ -48,7 +57,12 @@ export default function AppLayout({ children, header }) {
         { name: 'Daftar Siswa', icon: Users, href: '/students', active: currentRoute.startsWith('/students') },
         { name: 'Tunggakan / Hutang', icon: AlertTriangle, href: '/debts', active: currentRoute.startsWith('/debts') },
         { name: 'Laporan', icon: BarChart3, href: '/reports', active: currentRoute.startsWith('/reports') },
-        { name: 'History Log', icon: Terminal, href: '/login-logs', active: currentRoute.startsWith('/login-logs') },
+        ...(isSuperAdmin
+            ? [
+                  { name: 'Kelola Admin', icon: ShieldCheck, href: '/admins', active: currentRoute.startsWith('/admins') },
+                  { name: 'History Log', icon: Terminal, href: '/login-logs', active: currentRoute.startsWith('/login-logs') },
+              ]
+            : []),
         { name: 'Pengaturan', icon: Settings, href: '/settings', active: currentRoute.startsWith('/settings') }
     ];
 
@@ -188,7 +202,7 @@ export default function AppLayout({ children, header }) {
                         </div>
                         <div className="flex-1 min-w-0">
                             <h4 className="text-sm font-semibold truncate text-gray-200">{auth.user.name}</h4>
-                            <p className="text-xs text-gray-500 font-medium capitalize">{auth.user.role.replace('_', ' ')}</p>
+                            <p className="text-xs text-gray-500 font-medium">{formatRole(auth.user.role)}</p>
                         </div>
                     </div>
                 </div>
@@ -325,7 +339,7 @@ export default function AppLayout({ children, header }) {
                                     >
                                         <div className="px-4 py-2 border-b border-dark-border/40 bg-dark-surface/20">
                                             <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">Role</p>
-                                            <p className="text-sm font-bold text-accent-teal capitalize">{auth.user.role.replace('_', ' ')}</p>
+                                            <p className="text-sm font-bold text-accent-teal">{formatRole(auth.user.role)}</p>
                                         </div>
                                         <Link
                                             href="/profile"

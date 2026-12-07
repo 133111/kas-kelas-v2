@@ -34,6 +34,11 @@ class User extends Authenticatable
         return $this->hasMany(LoginLog::class);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

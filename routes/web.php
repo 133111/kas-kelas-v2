@@ -9,6 +9,7 @@ use App\Http\Controllers\DebtController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\LoginLogController;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\DeployController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -40,9 +41,16 @@ Route::middleware('auth')->group(function () {
     // Reports
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
 
-    // Login History Logs
-    Route::get('login-logs', [LoginLogController::class, 'index'])->name('login-logs.index');
-    Route::get('login-logs/download', [LoginLogController::class, 'download'])->name('login-logs.download');
+    // Superadmin Only: Login History Logs & Admin Management
+    Route::middleware('superadmin')->group(function () {
+        Route::get('login-logs', [LoginLogController::class, 'index'])->name('login-logs.index');
+        Route::get('login-logs/download', [LoginLogController::class, 'download'])->name('login-logs.download');
+
+        Route::get('admins', [AdminController::class, 'index'])->name('admins.index');
+        Route::post('admins', [AdminController::class, 'store'])->name('admins.store');
+        Route::patch('admins/{user}', [AdminController::class, 'update'])->name('admins.update');
+        Route::delete('admins/{user}', [AdminController::class, 'destroy'])->name('admins.destroy');
+    });
 
     // Settings & PWA
     Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');

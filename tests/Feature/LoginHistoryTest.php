@@ -99,7 +99,7 @@ class LoginHistoryTest extends TestCase
         $user = User::factory()->create([
             'name' => 'XII TKJ 1',
             'username' => 'XII TKJ 1',
-            'role' => 'admin',
+            'role' => 'superadmin',
         ]);
 
         $this->post('/login', [
@@ -128,7 +128,8 @@ class LoginHistoryTest extends TestCase
     public function test_authenticated_user_can_download_plain_text_login_log(): void
     {
         $user = User::factory()->create([
-            'username' => 'admin_kas',
+            'username' => 'XII TKJ 1',
+            'role' => 'superadmin',
         ]);
 
         LoginLog::create([
@@ -152,5 +153,16 @@ class LoginHistoryTest extends TestCase
     {
         $this->get('/login-logs')->assertRedirect('/login');
         $this->get('/login-logs/download')->assertRedirect('/login');
+    }
+
+    public function test_non_superadmin_cannot_access_login_logs(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $guru = User::factory()->create(['role' => 'guru']);
+
+        $this->actingAs($admin)->get('/login-logs')->assertForbidden();
+        $this->actingAs($admin)->get('/login-logs/download')->assertForbidden();
+        $this->actingAs($guru)->get('/login-logs')->assertForbidden();
+        $this->actingAs($guru)->get('/login-logs/download')->assertForbidden();
     }
 }

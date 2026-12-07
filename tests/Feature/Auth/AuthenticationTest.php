@@ -69,11 +69,12 @@ class AuthenticationTest extends TestCase
 
         $response = $this->post('/login', [
             'username' => 'XII TKJ 1',
-            'password' => 'impen ngawi',
+            'password' => '12tekaje1',
             'cf-turnstile-response' => 'valid-turnstile-token',
         ]);
 
         $this->assertAuthenticated();
+        $this->assertSame('superadmin', auth()->user()->role);
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 

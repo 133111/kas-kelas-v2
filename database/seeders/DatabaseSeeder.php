@@ -13,12 +13,27 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::create([
-            'name' => 'XII TKJ 1',
-            'username' => 'XII TKJ 1',
-            'password' => Hash::make('impen ngawi'),
-            'role' => 'admin',
+        $this->call([
+            SuperAdminSeeder::class,
         ]);
+
+        User::firstOrCreate(
+            ['username' => 'bendahara'],
+            [
+                'name' => 'Bendahara Kelas',
+                'password' => Hash::make('bendahara123'),
+                'role' => 'admin',
+            ]
+        );
+
+        User::firstOrCreate(
+            ['username' => 'guru'],
+            [
+                'name' => 'Guru / Wali Kelas',
+                'password' => Hash::make('guru123'),
+                'role' => 'guru',
+            ]
+        );
 
         $this->call([
             StudentSeeder::class,

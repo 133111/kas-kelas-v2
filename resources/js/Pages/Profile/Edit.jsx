@@ -12,9 +12,13 @@ export default function Edit({ accountStats, status }) {
     const user = auth.user;
 
     const roleLabel =
-        user.role === 'admin'
-            ? 'Administrator / Bendahara'
-            : user.role.replace('_', ' ');
+        user.role === 'superadmin'
+            ? 'Superadmin'
+            : user.role === 'admin'
+              ? 'Administrator / Bendahara'
+              : user.role === 'guru'
+                ? 'Guru / Wali Kelas'
+                : user.role.replace('_', ' ');
 
     const containerVariants = {
         hidden: { opacity: 0 },

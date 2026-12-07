@@ -34,12 +34,17 @@ function AnimatedCounter({ value, formatFn, duration = 1200 }) {
 
     useEffect(() => {
         if (!isInView) return;
+        const target = Number(value) || 0;
+        if (target <= 0) {
+            setDisplay(target);
+            return;
+        }
         let start = 0;
-        const step = value / (duration / 16);
+        const step = target / (duration / 16);
         const timer = setInterval(() => {
             start += step;
-            if (start >= value) {
-                setDisplay(value);
+            if (start >= target) {
+                setDisplay(target);
                 clearInterval(timer);
             } else {
                 setDisplay(Math.floor(start));

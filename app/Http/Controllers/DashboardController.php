@@ -13,21 +13,21 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $totalIncome = Transaction::where('type', 'income')->sum('amount');
-        $totalExpense = Transaction::where('type', 'expense')->sum('amount');
+        $totalIncome = (int) Transaction::where('type', 'income')->sum('amount');
+        $totalExpense = (int) Transaction::where('type', 'expense')->sum('amount');
         $balance = $totalIncome - $totalExpense;
-        $activeDebts = Debt::where('is_settled', false)->sum('amount');
+        $activeDebts = (int) Debt::where('is_settled', false)->sum('amount');
         $totalStudents = Student::where('is_active', true)->count();
 
         // Monthly income for the last 6 months
         $monthlyData = [];
         for ($i = 5; $i >= 0; $i--) {
             $date = Carbon::now()->subMonths($i);
-            $income = Transaction::where('type', 'income')
+            $income = (int) Transaction::where('type', 'income')
                 ->whereYear('transaction_date', $date->year)
                 ->whereMonth('transaction_date', $date->month)
                 ->sum('amount');
-            $expense = Transaction::where('type', 'expense')
+            $expense = (int) Transaction::where('type', 'expense')
                 ->whereYear('transaction_date', $date->year)
                 ->whereMonth('transaction_date', $date->month)
                 ->sum('amount');
@@ -71,11 +71,11 @@ class DashboardController extends Controller
             });
 
         // Current month stats
-        $currentMonthIncome = Transaction::where('type', 'income')
+        $currentMonthIncome = (int) Transaction::where('type', 'income')
             ->whereYear('transaction_date', now()->year)
             ->whereMonth('transaction_date', now()->month)
             ->sum('amount');
-        $currentMonthExpense = Transaction::where('type', 'expense')
+        $currentMonthExpense = (int) Transaction::where('type', 'expense')
             ->whereYear('transaction_date', now()->year)
             ->whereMonth('transaction_date', now()->month)
             ->sum('amount');

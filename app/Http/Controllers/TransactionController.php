@@ -39,15 +39,15 @@ class TransactionController extends Controller
                 ];
             });
 
-        $totalIncome = Transaction::where('type', 'income')->sum('amount');
-        $totalExpense = Transaction::where('type', 'expense')->sum('amount');
+        $totalIncome = (int) Transaction::where('type', 'income')->sum('amount');
+        $totalExpense = (int) Transaction::where('type', 'expense')->sum('amount');
 
         return Inertia::render('Transactions/Index', [
             'transactions' => $transactions,
             'filters' => $request->only(['type', 'search', 'category']),
             'totalIncome' => $totalIncome,
             'totalExpense' => $totalExpense,
-            'balance' => $totalIncome - $totalExpense,
+            'currentBalance' => $totalIncome - $totalExpense,
         ]);
     }
 

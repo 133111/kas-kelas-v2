@@ -30,7 +30,7 @@ export default function Index({ transactions, filters, totalIncome, totalExpense
             style: 'currency',
             currency: 'IDR',
             minimumFractionDigits: 0
-        }).format(value);
+        }).format(Number(value) || 0);
     };
 
     const handleFilter = (e) => {

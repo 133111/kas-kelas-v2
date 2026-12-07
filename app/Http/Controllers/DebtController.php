@@ -43,7 +43,7 @@ class DebtController extends Controller
             ];
         });
 
-        $totalDebt = Debt::where('is_settled', false)->sum('amount');
+        $totalDebt = (int) Debt::where('is_settled', false)->sum('amount');
         $totalDebtors = Debt::where('is_settled', false)->distinct('student_id')->count('student_id');
 
         return Inertia::render('Debts/Index', [
