@@ -26,15 +26,6 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        User::firstOrCreate(
-            ['username' => 'guru'],
-            [
-                'name' => 'Guru / Wali Kelas',
-                'password' => Hash::make('guru123'),
-                'role' => 'guru',
-            ]
-        );
-
         $this->call([
             StudentSeeder::class,
             SettingSeeder::class,

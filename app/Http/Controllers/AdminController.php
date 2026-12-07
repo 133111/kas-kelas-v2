@@ -18,7 +18,7 @@ class AdminController extends Controller
     public function index(): Response
     {
         $users = User::withCount('billingSessions')
-            ->orderByRaw("CASE WHEN role = 'superadmin' THEN 0 WHEN role = 'admin' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE WHEN role = 'superadmin' THEN 0 ELSE 1 END")
             ->orderBy('created_at')
             ->get()
             ->map(function (User $user) {
@@ -42,13 +42,12 @@ class AdminController extends Controller
                 'total' => $users->count(),
                 'superadmin' => $users->where('role', 'superadmin')->count(),
                 'admin' => $users->where('role', 'admin')->count(),
-                'guru' => $users->where('role', 'guru')->count(),
             ],
         ]);
     }
 
     /**
-     * Store a newly created admin/guru account.
+     * Store a newly created admin account.
      * Superadmin role cannot be created here to keep exactly 1 superadmin account.
      */
     public function store(Request $request): RedirectResponse
@@ -56,7 +55,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'username' => ['required', 'string', 'min:3', 'max:255', 'unique:users,username'],
-            'role' => ['required', Rule::in(['admin', 'guru'])],
+            'role' => ['sometimes', 'required', Rule::in(['admin'])],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
@@ -64,8 +63,7 @@ class AdminController extends Controller
             'username.required' => 'Username wajib diisi.',
             'username.min' => 'Username minimal 3 karakter.',
             'username.unique' => 'Username sudah digunakan oleh akun lain.',
-            'role.required' => 'Role akun wajib dipilih.',
-            'role.in' => 'Role hanya boleh Admin (Bendahara) atau Guru.',
+            'role.in' => 'Role yang dapat ditambahkan hanya Admin.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
@@ -74,16 +72,16 @@ class AdminController extends Controller
         User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
-            'role' => $validated['role'],
+            'role' => 'admin',
             'password' => Hash::make($validated['password']),
         ]);
 
         return redirect()->route('admins.index')
-            ->with('success', "Akun {$validated['username']} berhasil ditambahkan.");
+            ->with('success', "Akun admin {$validated['username']} berhasil ditambahkan.");
     }
 
     /**
-     * Update an existing admin/guru account.
+     * Update an existing admin account.
      */
     public function update(Request $request, User $user): RedirectResponse
     {
@@ -95,20 +93,20 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'username' => ['required', 'string', 'min:3', 'max:255', Rule::unique(User::class)->ignore($user->id)],
-            'role' => ['required', Rule::in(['admin', 'guru'])],
+            'role' => ['sometimes', 'required', Rule::in(['admin'])],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'username.required' => 'Username wajib diisi.',
             'username.unique' => 'Username sudah digunakan oleh akun lain.',
-            'role.in' => 'Role hanya boleh Admin (Bendahara) atau Guru.',
+            'role.in' => 'Role hanya boleh Admin.',
             'password.min' => 'Password baru minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
         $user->name = $validated['name'];
         $user->username = $validated['username'];
-        $user->role = $validated['role'];
+        $user->role = 'admin';
 
         if (! empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
@@ -121,7 +119,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Remove an admin/guru account if safety preconditions are met.
+     * Remove an admin account if safety preconditions are met.
      */
     public function destroy(User $user): RedirectResponse
     {

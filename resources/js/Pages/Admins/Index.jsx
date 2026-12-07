@@ -43,8 +43,7 @@ export default function Index({ users, stats }) {
 
     const formatRoleLabel = (role) => {
         if (role === 'superadmin') return 'Superadmin';
-        if (role === 'admin') return 'Admin / Bendahara';
-        if (role === 'guru') return 'Guru';
+        if (role === 'admin') return 'Admin';
         return role;
     };
 
@@ -52,10 +51,7 @@ export default function Index({ users, stats }) {
         if (role === 'superadmin') {
             return 'bg-purple-500/15 text-purple-400 border-purple-500/30';
         }
-        if (role === 'admin') {
-            return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-        }
-        return 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30';
+        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
     };
 
     const openCreateModal = () => {
@@ -79,7 +75,7 @@ export default function Index({ users, stats }) {
         editForm.setData({
             name: user.name,
             username: user.username,
-            role: user.role === 'guru' ? 'guru' : 'admin',
+            role: 'admin',
             password: '',
             password_confirmation: '',
         });
@@ -174,13 +170,13 @@ export default function Index({ users, stats }) {
                     >
                         <div className="space-y-1">
                             <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                Admin &amp; Guru
+                                Admin
                             </span>
                             <h3 className="text-3xl font-black text-emerald-400">
-                                {stats.admin + stats.guru}
+                                {stats.admin}
                             </h3>
                             <p className="text-[11px] text-gray-500 font-medium">
-                                {stats.admin} Bendahara · {stats.guru} Guru
+                                Akun pengurus kas kelas
                             </p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-emerald-500/10 text-emerald-400">
@@ -203,7 +199,7 @@ export default function Index({ users, stats }) {
                                 Manajemen Otorisasi Akun
                             </h3>
                             <p className="text-xs text-gray-500">
-                                Tambah atau kelola akun Admin (Bendahara) dan Guru. Hanya Superadmin yang dapat membuka halaman ini.
+                                Tambah atau kelola akun Admin. Hanya Superadmin yang dapat mengakses halaman ini dan History Log.
                             </p>
                         </div>
                     </div>
@@ -214,7 +210,7 @@ export default function Index({ users, stats }) {
                         className="btn-ripple inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-accent-teal to-teal-500 hover:from-teal-400 hover:to-teal-600 text-dark-bg font-extrabold text-xs shadow-md shadow-accent-teal/15 transition-all active:scale-95 shrink-0"
                     >
                         <UserPlus className="w-4 h-4" />
-                        Tambah Admin / Guru
+                        Tambah Admin
                     </button>
                 </motion.div>
 
@@ -306,7 +302,7 @@ export default function Index({ users, stats }) {
                 </motion.div>
             </motion.div>
 
-            {/* Modal Tambah Admin / Guru */}
+            {/* Modal Tambah Admin */}
             <AnimatePresence>
                 {showCreateModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -328,7 +324,7 @@ export default function Index({ users, stats }) {
                                     <div className="p-2 rounded-xl bg-teal-500/10 text-accent-teal">
                                         <UserPlus className="w-5 h-5" />
                                     </div>
-                                    <h3 className="text-base font-bold text-gray-100">Tambah Akun Baru</h3>
+                                    <h3 className="text-base font-bold text-gray-100">Tambah Akun Admin</h3>
                                 </div>
                                 <button
                                     type="button"
@@ -375,17 +371,12 @@ export default function Index({ users, stats }) {
 
                                 <div>
                                     <label className="text-xs font-bold text-gray-400 block mb-1.5">Role</label>
-                                    <select
-                                        value={createForm.data.role}
-                                        onChange={(e) => createForm.setData('role', e.target.value)}
-                                        className="w-full bg-dark-bg/70 border border-dark-border rounded-xl px-3 py-2.5 text-sm text-gray-200 focus:border-accent-teal outline-none"
-                                    >
-                                        <option value="admin">Admin / Bendahara</option>
-                                        <option value="guru">Guru</option>
-                                    </select>
-                                    {createForm.errors.role && (
-                                        <p className="text-xs text-rose-400 mt-1">{createForm.errors.role}</p>
-                                    )}
+                                    <input
+                                        type="text"
+                                        value="Admin"
+                                        readOnly
+                                        className="w-full bg-dark-bg/40 border border-dark-border/60 rounded-xl px-3 py-2.5 text-sm text-gray-400 cursor-not-allowed outline-none"
+                                    />
                                 </div>
 
                                 <div>
@@ -440,7 +431,7 @@ export default function Index({ users, stats }) {
                 )}
             </AnimatePresence>
 
-            {/* Modal Edit Admin / Guru */}
+            {/* Modal Edit Admin */}
             <AnimatePresence>
                 {editingUser && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -497,18 +488,6 @@ export default function Index({ users, stats }) {
                                     {editForm.errors.username && (
                                         <p className="text-xs text-rose-400 mt-1">{editForm.errors.username}</p>
                                     )}
-                                </div>
-
-                                <div>
-                                    <label className="text-xs font-bold text-gray-400 block mb-1.5">Role</label>
-                                    <select
-                                        value={editForm.data.role}
-                                        onChange={(e) => editForm.setData('role', e.target.value)}
-                                        className="w-full bg-dark-bg/70 border border-dark-border rounded-xl px-3 py-2.5 text-sm text-gray-200 focus:border-accent-teal outline-none"
-                                    >
-                                        <option value="admin">Admin / Bendahara</option>
-                                        <option value="guru">Guru</option>
-                                    </select>
                                 </div>
 
                                 <div>

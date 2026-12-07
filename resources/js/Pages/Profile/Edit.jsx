@@ -15,10 +15,8 @@ export default function Edit({ accountStats, status }) {
         user.role === 'superadmin'
             ? 'Superadmin'
             : user.role === 'admin'
-              ? 'Administrator / Bendahara'
-              : user.role === 'guru'
-                ? 'Guru / Wali Kelas'
-                : user.role.replace('_', ' ');
+              ? 'Administrator'
+              : user.role.replace('_', ' ');
 
     const containerVariants = {
         hidden: { opacity: 0 },

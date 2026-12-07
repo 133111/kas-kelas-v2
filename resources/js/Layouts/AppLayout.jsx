@@ -33,8 +33,7 @@ export default function AppLayout({ children, header }) {
 
     const formatRole = (role) => {
         if (role === 'superadmin') return 'Superadmin';
-        if (role === 'admin') return 'Admin / Bendahara';
-        if (role === 'guru') return 'Guru';
+        if (role === 'admin') return 'Admin';
         return (role || '').replace('_', ' ');
     };
 

@@ -158,11 +158,8 @@ class LoginHistoryTest extends TestCase
     public function test_non_superadmin_cannot_access_login_logs(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $guru = User::factory()->create(['role' => 'guru']);
 
         $this->actingAs($admin)->get('/login-logs')->assertForbidden();
         $this->actingAs($admin)->get('/login-logs/download')->assertForbidden();
-        $this->actingAs($guru)->get('/login-logs')->assertForbidden();
-        $this->actingAs($guru)->get('/login-logs/download')->assertForbidden();
     }
 }

@@ -11,14 +11,14 @@ class AdminManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_superadmin_can_manage_admin_and_guru_accounts(): void
+    public function test_superadmin_can_manage_admin_accounts(): void
     {
         $this->seed();
         $superadmin = User::where('username', 'XII TKJ 1')->firstOrFail();
 
         $this->assertSame('superadmin', $superadmin->role);
         $this->assertDatabaseHas('users', ['username' => 'bendahara', 'role' => 'admin']);
-        $this->assertDatabaseHas('users', ['username' => 'guru', 'role' => 'guru']);
+        $this->assertDatabaseMissing('users', ['role' => 'guru']);
 
         $this->actingAs($superadmin)
             ->get('/admins')
@@ -43,13 +43,13 @@ class AdminManagementTest extends TestCase
 
         $this->actingAs($superadmin)
             ->patch("/admins/{$created->id}", [
-                'name' => 'Guru Piket',
-                'username' => 'gurupiket',
-                'role' => 'guru',
+                'name' => 'Bendahara Updated',
+                'username' => 'bendahara_upd',
+                'role' => 'admin',
             ])
             ->assertRedirect(route('admins.index'));
 
-        $this->assertSame('guru', $created->fresh()->role);
+        $this->assertSame('Bendahara Updated', $created->fresh()->name);
 
         $this->actingAs($superadmin)
             ->delete("/admins/{$created->id}")
@@ -58,7 +58,7 @@ class AdminManagementTest extends TestCase
         $this->assertNull($created->fresh());
     }
 
-    public function test_cannot_create_additional_superadmin_account(): void
+    public function test_cannot_create_additional_superadmin_or_guru_account(): void
     {
         $superadmin = User::factory()->create(['role' => 'superadmin']);
 
@@ -73,21 +73,29 @@ class AdminManagementTest extends TestCase
             ])
             ->assertSessionHasErrors('role');
 
+        $this->actingAs($superadmin)
+            ->from('/admins')
+            ->post('/admins', [
+                'name' => 'Guru Test',
+                'username' => 'gurutest',
+                'role' => 'guru',
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ])
+            ->assertSessionHasErrors('role');
+
         $this->assertSame(1, User::where('role', 'superadmin')->count());
     }
 
     public function test_non_superadmin_cannot_access_admin_management(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $guru = User::factory()->create(['role' => 'guru']);
         $target = User::factory()->create(['role' => 'admin']);
 
-        foreach ([$admin, $guru] as $user) {
-            $this->actingAs($user)->get('/admins')->assertForbidden();
-            $this->actingAs($user)->post('/admins', [])->assertForbidden();
-            $this->actingAs($user)->patch("/admins/{$target->id}", [])->assertForbidden();
-            $this->actingAs($user)->delete("/admins/{$target->id}")->assertForbidden();
-        }
+        $this->actingAs($admin)->get('/admins')->assertForbidden();
+        $this->actingAs($admin)->post('/admins', [])->assertForbidden();
+        $this->actingAs($admin)->patch("/admins/{$target->id}", [])->assertForbidden();
+        $this->actingAs($admin)->delete("/admins/{$target->id}")->assertForbidden();
     }
 
     public function test_transactions_index_passes_numeric_current_balance(): void
