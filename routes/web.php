@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AkumulasiController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\BillingController;
@@ -27,6 +28,10 @@ Route::middleware('auth')->group(function () {
     Route::post('billing/{billing}/pay/{student}', [BillingController::class, 'updatePayment'])->name('billing.pay');
     Route::post('billing/{billing}/close', [BillingController::class, 'close'])->name('billing.close');
     Route::get('billing/{billing}/pdf', [BillingController::class, 'exportPdf'])->name('billing.pdf');
+
+    // Akumulasi
+    Route::post('akumulasi', [AkumulasiController::class, 'store'])->name('akumulasi.store');
+    Route::delete('akumulasi/{akumulasi}', [AkumulasiController::class, 'destroy'])->name('akumulasi.destroy');
     
     // Transactions
     Route::resource('transactions', TransactionController::class);

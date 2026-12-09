@@ -239,16 +239,20 @@ class SessionPdfReportService
                     $statusTextRgb = [22, 101, 52];
                     $paidText = $this->formatRupiah((int) $payment->amount);
                     $debtText = '-';
-                    $noteText = $payment->paid_at
-                        ? $payment->paid_at->copy()->timezone($timezone)->format('d/m H:i')
-                        : 'Lunas';
+                    if ((int) ($payment->akumulasi_used ?? 0) > 0) {
+                        $noteText = 'Akumulasi';
+                    } else {
+                        $noteText = $payment->paid_at
+                            ? $payment->paid_at->copy()->timezone($timezone)->format('d/m H:i')
+                            : 'Lunas';
+                    }
                     $displayedPaidTotal += (int) $payment->amount;
                     $displayedPaidCount++;
                 } elseif ($payment->status === 'absent') {
                     $statusLabel = 'Absen / Hutang';
                     $statusFill = [254, 226, 226];
                     $statusTextRgb = [153, 27, 27];
-                    $paidText = $this->formatRupiah(0);
+                    $paidText = $this->formatRupiah((int) $payment->amount);
                     $debtAmount = $sessionDebt ? (int) $sessionDebt->amount : 0;
                     $debtText = $debtAmount > 0 ? $this->formatRupiah($debtAmount) : '-';
                     $noteText = $sessionDebt && $sessionDebt->is_settled
@@ -260,12 +264,16 @@ class SessionPdfReportService
                     $statusLabel = 'Belum Bayar';
                     $statusFill = [254, 243, 199];
                     $statusTextRgb = [146, 64, 14];
-                    $paidText = $this->formatRupiah(0);
+                    $paidText = $this->formatRupiah((int) $payment->amount);
                     $debtAmount = $sessionDebt ? (int) $sessionDebt->amount : 0;
                     $debtText = $debtAmount > 0 ? $this->formatRupiah($debtAmount) : '-';
-                    $noteText = $sessionDebt
-                        ? ($sessionDebt->is_settled ? 'Hutang lunas' : 'Hutang sesi (1x)')
-                        : 'Belum bayar';
+                    if ((int) ($payment->akumulasi_used ?? 0) > 0 && $debtAmount > 0) {
+                        $noteText = 'Kurang ' . $this->formatRupiah($debtAmount);
+                    } else {
+                        $noteText = $sessionDebt
+                            ? ($sessionDebt->is_settled ? 'Hutang lunas' : 'Hutang sesi (1x)')
+                            : 'Belum bayar';
+                    }
                     $displayedDebtTotal += $debtAmount;
                     $displayedUnpaidCount++;
                 }

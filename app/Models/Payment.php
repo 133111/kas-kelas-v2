@@ -13,11 +13,14 @@ class Payment extends Model
         'student_id',
         'billing_session_id',
         'amount',
+        'akumulasi_used',
         'status',
         'paid_at',
     ];
 
     protected $casts = [
+        'amount' => 'integer',
+        'akumulasi_used' => 'integer',
         'paid_at' => 'datetime',
     ];
 

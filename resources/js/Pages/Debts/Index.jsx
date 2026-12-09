@@ -40,8 +40,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
 
     // Filter debts
     const filteredDebts = debts.filter(debt => {
-        return debt.student_name.toLowerCase().includes(search.toLowerCase()) || 
-               (debt.student_nis || '').includes(search);
+        return debt.student_name.toLowerCase().includes(search.toLowerCase());
     });
 
     const containerVariants = {
@@ -131,7 +130,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                 onChange={e => setSearch(e.target.value)}
                                 onFocus={() => setIsSearchFocused(true)}
                                 onBlur={() => setIsSearchFocused(false)}
-                                placeholder="Cari nama atau NIS siswa..."
+                                placeholder="Cari nama siswa..."
                                 className="w-full bg-dark-bg/60 border border-dark-border/40 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 rounded-xl pl-10 pr-4 py-2 text-xs text-gray-300 placeholder-gray-500 transition-all shadow-inner"
                             />
                         </div>
@@ -149,7 +148,6 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                 <tr className="border-b border-dark-border/60 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-dark-surface/30">
                                     <th className="py-4 px-6 text-center w-20">Absen</th>
                                     <th className="py-4 px-4">Nama Siswa</th>
-                                    <th className="py-4 px-4 w-32">NIS</th>
                                     <th className="py-4 px-4">Asal Sesi Penagihan</th>
                                     <th className="py-4 px-4 w-44 text-right">Jumlah Tunggakan</th>
                                     <th className="py-4 px-6 text-center w-36">Aksi Pelunasan</th>
@@ -163,7 +161,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                             animate={{ opacity: 1 }}
                                             exit={{ opacity: 0 }}
                                         >
-                                            <td colSpan="6" className="py-16 text-center">
+                                            <td colSpan="5" className="py-16 text-center">
                                                 {search === '' ? (
                                                     <motion.div 
                                                         initial={{ scale: 0.8, opacity: 0 }}
@@ -212,9 +210,6 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                 <td className="py-4 px-4 font-bold text-gray-200 group-hover:text-white transition-colors">
                                                     {debt.student_name}
                                                 </td>
-                                                <td className="py-4 px-4 text-xs font-mono text-gray-500">
-                                                    {debt.student_nis}
-                                                </td>
                                                 <td className="py-4 px-4 text-xs text-gray-400 font-semibold">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="flex items-center gap-1.5">
@@ -228,6 +223,11 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                         }`}>
                                                             {debt.status_type === 'absent' ? 'Absen (2x)' : 'Belum (1x)'}
                                                         </span>
+                                                        {debt.akumulasi_used > 0 && (
+                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600">
+                                                                Sisa kurang (Akumulasi {formatIDR(debt.akumulasi_used)})
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td className={`py-4 px-4 text-right font-black group-hover:scale-105 transition-transform origin-right ${

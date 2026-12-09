@@ -6,7 +6,6 @@ import { ArrowLeft, User, Hash, Save } from 'lucide-react';
 export default function Edit({ student }) {
     const { data, setData, put, processing, errors } = useForm({
         name: student.name || '',
-        nis: student.nis || '',
         nomor_absen: student.nomor_absen || '',
     });
 
@@ -33,7 +32,7 @@ export default function Edit({ student }) {
                 <div className="bg-white border border-slate-100 shadow-xl shadow-slate-200/50 rounded-2xl p-6 sm:p-8">
                     <div className="border-b border-slate-100 pb-5 mb-6">
                         <h2 className="text-lg font-black text-slate-800">Ubah Data Siswa</h2>
-                        <p className="text-xs text-slate-500 mt-1">Perbarui informasi absensi dan NIS siswa secara permanen di database.</p>
+                        <p className="text-xs text-slate-500 mt-1">Perbarui informasi nama dan nomor absensi siswa secara permanen di database.</p>
                     </div>
 
                     <form onSubmit={submit} className="space-y-6">
@@ -54,25 +53,6 @@ export default function Edit({ student }) {
                                 />
                             </div>
                             {errors.name && <p className="text-xs text-rose-500 font-semibold">{errors.name}</p>}
-                        </div>
-
-                        {/* NIS */}
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest block">Nomor Induk Siswa (NIS)</label>
-                            <div className="relative">
-                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                                    <span className="font-bold text-xs select-none">ID</span>
-                                </span>
-                                <input
-                                    type="text"
-                                    value={data.nis}
-                                    onChange={e => setData('nis', e.target.value)}
-                                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl pl-10 pr-4 py-3 text-xs text-slate-800 placeholder-slate-400 transition-all font-semibold outline-none"
-                                    placeholder="Masukkan NIS unik siswa"
-                                    required
-                                />
-                            </div>
-                            {errors.nis && <p className="text-xs text-rose-500 font-semibold">{errors.nis}</p>}
                         </div>
 
                         {/* Nomor Absen */}

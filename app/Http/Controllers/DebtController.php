@@ -34,9 +34,9 @@ class DebtController extends Controller
                 'id' => $debt->id,
                 'student_id' => $debt->student_id,
                 'student_name' => $debt->student->name,
-                'student_nis' => $debt->student->nis,
                 'nomor_absen' => $debt->student->nomor_absen,
                 'amount' => $debt->amount,
+                'akumulasi_used' => (int) ($relatedPayment?->akumulasi_used ?? 0),
                 'session_date' => $debt->billingSession->billing_date->format('d M Y'),
                 'created_at' => $debt->created_at->format('d M Y'),
                 'status_type' => $statusType,
@@ -70,7 +70,7 @@ class DebtController extends Controller
             if ($payment && $payment->status === 'unpaid') {
                 $payment->update([
                     'status' => 'paid',
-                    'amount' => $debt->amount,
+                    'amount' => (int) $payment->amount + (int) $debt->amount,
                     'paid_at' => now(),
                 ]);
             }

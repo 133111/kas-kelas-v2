@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akumulasi;
 use App\Models\BillingSession;
 use App\Models\Debt;
 use App\Models\Payment;
@@ -60,7 +61,9 @@ class BillingController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $session = DB::transaction(function () use ($request) {
+        $summary = ['autoPaid' => 0, 'partial' => 0];
+
+        $session = DB::transaction(function () use ($request, &$summary) {
             $session = BillingSession::create([
                 'user_id' => auth()->id(),
                 'billing_date' => $request->billing_date,
@@ -69,48 +72,120 @@ class BillingController extends Controller
                 'notes' => $request->notes,
             ]);
 
-            // Create payment & initial 1x debt records for all active students
             $students = Student::where('is_active', true)->get();
-            foreach ($students as $student) {
-                Payment::create([
-                    'student_id' => $student->id,
-                    'billing_session_id' => $session->id,
-                    'amount' => 0,
-                    'status' => 'unpaid',
-                ]);
+            $akumulasiByStudent = Akumulasi::whereIn('student_id', $students->pluck('id'))
+                ->where('sisa_saldo', '>', 0)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('student_id');
 
-                Debt::create([
-                    'student_id' => $student->id,
-                    'billing_session_id' => $session->id,
-                    'amount' => $session->amount_per_student,
-                    'is_settled' => false,
-                ]);
+            $sessionAmount = (int) $session->amount_per_student;
+
+            foreach ($students as $student) {
+                $akumulasi = $akumulasiByStudent->get($student->id);
+
+                if ($akumulasi && $akumulasi->sisa_saldo >= $sessionAmount) {
+                    $akumulasi->decrement('sisa_saldo', $sessionAmount);
+
+                    Payment::create([
+                        'student_id' => $student->id,
+                        'billing_session_id' => $session->id,
+                        'amount' => $sessionAmount,
+                        'akumulasi_used' => $sessionAmount,
+                        'status' => 'paid',
+                        'paid_at' => now(),
+                    ]);
+
+                    $summary['autoPaid']++;
+                } elseif ($akumulasi && $akumulasi->sisa_saldo > 0) {
+                    $usedSaldo = (int) $akumulasi->sisa_saldo;
+                    $shortfall = $sessionAmount - $usedSaldo;
+                    $akumulasi->update(['sisa_saldo' => 0]);
+
+                    Payment::create([
+                        'student_id' => $student->id,
+                        'billing_session_id' => $session->id,
+                        'amount' => $usedSaldo,
+                        'akumulasi_used' => $usedSaldo,
+                        'status' => 'unpaid',
+                    ]);
+
+                    Debt::create([
+                        'student_id' => $student->id,
+                        'billing_session_id' => $session->id,
+                        'amount' => $shortfall,
+                        'is_settled' => false,
+                    ]);
+
+                    $summary['partial']++;
+                } else {
+                    Payment::create([
+                        'student_id' => $student->id,
+                        'billing_session_id' => $session->id,
+                        'amount' => 0,
+                        'akumulasi_used' => 0,
+                        'status' => 'unpaid',
+                    ]);
+
+                    Debt::create([
+                        'student_id' => $student->id,
+                        'billing_session_id' => $session->id,
+                        'amount' => $sessionAmount,
+                        'is_settled' => false,
+                    ]);
+                }
             }
 
             return $session;
         });
 
+        $message = 'Sesi penagihan berhasil dibuat.';
+        if ($summary['autoPaid'] > 0 || $summary['partial'] > 0) {
+            $notes = [];
+            if ($summary['autoPaid'] > 0) {
+                $notes[] = "{$summary['autoPaid']} siswa lunas otomatis dari akumulasi";
+            }
+            if ($summary['partial'] > 0) {
+                $notes[] = "{$summary['partial']} siswa saldo akumulasi kurang (tercatat belum lunas)";
+            }
+            $message .= ' (' . implode(', ', $notes) . ').';
+        }
+
         return redirect()->route('billing.show', $session->id)
-            ->with('success', 'Sesi penagihan berhasil dibuat.');
+            ->with('success', $message);
     }
 
     public function show($id)
     {
         $session = BillingSession::with(['user'])->findOrFail($id);
 
+        $akumulasiRecords = Akumulasi::with('student')
+            ->get()
+            ->sortBy(fn ($a) => $a->student?->nomor_absen ?? 9999)
+            ->values();
+
+        $akumulasiByStudent = $akumulasiRecords->keyBy('student_id');
+
         $payments = Payment::where('billing_session_id', $id)
             ->with('student')
             ->get()
             ->sortBy(fn($p) => $p->student->nomor_absen)
             ->values()
-            ->map(function ($payment) {
+            ->map(function ($payment) use ($session, $akumulasiByStudent) {
+                $akumulasi = $akumulasiByStudent->get($payment->student_id);
+                $shortfall = $payment->status === 'unpaid'
+                    ? max(0, (int) $session->amount_per_student - (int) $payment->amount)
+                    : 0;
+
                 return [
                     'id' => $payment->id,
                     'student_id' => $payment->student_id,
                     'student_name' => $payment->student->name,
-                    'student_nis' => $payment->student->nis,
                     'nomor_absen' => $payment->student->nomor_absen,
-                    'amount' => $payment->amount,
+                    'amount' => (int) $payment->amount,
+                    'akumulasi_used' => (int) $payment->akumulasi_used,
+                    'shortfall' => $shortfall,
+                    'akumulasi_sisa' => (int) ($akumulasi?->sisa_saldo ?? 0),
                     'status' => $payment->status,
                     'paid_at' => $payment->paid_at ? $payment->paid_at->format('H:i, d M') : null,
                 ];
@@ -159,10 +234,37 @@ class BillingController extends Controller
             'created_by' => $session->user->name,
         ];
 
+        $akumulasiList = $akumulasiRecords->map(function ($item) use ($session) {
+            return [
+                'id' => $item->id,
+                'student_id' => $item->student_id,
+                'student_name' => $item->student?->name ?? 'Siswa #' . $item->student_id,
+                'nomor_absen' => $item->student?->nomor_absen ?? '-',
+                'total_bayar' => (int) $item->total_bayar,
+                'sisa_saldo' => (int) $item->sisa_saldo,
+                'remaining_sessions' => $session->amount_per_student > 0
+                    ? intdiv((int) $item->sisa_saldo, (int) $session->amount_per_student)
+                    : 0,
+                'updated_at' => $item->updated_at?->format('d M Y H:i'),
+            ];
+        });
+
+        $students = Student::where('is_active', true)
+            ->orderBy('nomor_absen')
+            ->get()
+            ->map(fn ($student) => [
+                'id' => $student->id,
+                'name' => $student->name,
+                'nomor_absen' => $student->nomor_absen,
+                'sisa_saldo' => (int) ($akumulasiByStudent->get($student->id)?->sisa_saldo ?? 0),
+            ]);
+
         return Inertia::render('Billing/Show', [
             'session' => $sessionData,
             'payments' => $payments,
             'debts' => $debts,
+            'akumulasi' => $akumulasiList,
+            'students' => $students,
         ]);
     }
 
@@ -186,13 +288,24 @@ class BillingController extends Controller
         $oldStatus = $payment->status;
 
         DB::transaction(function () use ($session, $payment, $newStatus, $oldStatus, $sessionId, $studentId) {
-            // If changing from paid to something else, reverse the transaction
+            // If changing from paid to something else, reverse the transaction or refund full akumulasi
             if ($oldStatus === 'paid' && $newStatus !== 'paid') {
-                $payment->update([
-                    'status' => $newStatus,
-                    'amount' => 0,
-                    'paid_at' => null,
-                ]);
+                $akumulasiUsed = (int) $payment->akumulasi_used;
+
+                if ($akumulasiUsed >= (int) $session->amount_per_student) {
+                    $akumulasi = Akumulasi::where('student_id', $studentId)->lockForUpdate()->first();
+                    if ($akumulasi) {
+                        $akumulasi->increment('sisa_saldo', $akumulasiUsed);
+                    }
+                    $payment->akumulasi_used = 0;
+                    $payment->amount = 0;
+                } else {
+                    $payment->amount = $akumulasiUsed;
+                }
+
+                $payment->status = $newStatus;
+                $payment->paid_at = null;
+                $payment->save();
 
                 // Hapus transaksi income berdasarkan student_id (bukan LIKE nama)
                 Transaction::where('billing_session_id', $sessionId)
@@ -206,6 +319,8 @@ class BillingController extends Controller
             // If changing to paid
             if ($newStatus === 'paid') {
                 if ($oldStatus !== 'paid') {
+                    $cashAmount = max(0, (int) $session->amount_per_student - (int) $payment->akumulasi_used);
+
                     $payment->update([
                         'status' => 'paid',
                         'amount' => $session->amount_per_student,
@@ -218,11 +333,11 @@ class BillingController extends Controller
                         ->where('is_settled', true)
                         ->exists();
 
-                    // Hanya buat transaction jika belum ada settled debt (hindari double income)
-                    if (!$hasSettledDebt) {
+                    // Hanya buat transaction jika belum ada settled debt & ada nominal kas tunai (hindari double income)
+                    if (!$hasSettledDebt && $cashAmount > 0) {
                         Transaction::create([
                             'type' => 'income',
-                            'amount' => $session->amount_per_student,
+                            'amount' => $cashAmount,
                             'description' => "Kas dari {$payment->student->name}",
                             'category' => 'kas',
                             'billing_session_id' => $sessionId,
@@ -246,16 +361,17 @@ class BillingController extends Controller
                 ->where('is_settled', false)
                 ->first();
 
-            // If marking as absent, create or update debt to 2x (multiplier)
+            // If marking as absent, create or update debt to 2x (multiplier) minus partial akumulasi if any
             if ($newStatus === 'absent') {
+                $partialAkumulasi = (int) $payment->akumulasi_used;
                 $payment->update([
                     'status' => 'absent',
-                    'amount' => 0,
+                    'amount' => $partialAkumulasi,
                     'paid_at' => null,
                 ]);
 
                 $debtMultiplier = (int) Setting::getValue('debt_multiplier', 2);
-                $absentDebtAmount = $session->amount_per_student * $debtMultiplier;
+                $absentDebtAmount = max(0, ($session->amount_per_student * $debtMultiplier) - $partialAkumulasi);
 
                 if ($unsettledDebt) {
                     $unsettledDebt->update(['amount' => $absentDebtAmount]);
@@ -271,27 +387,30 @@ class BillingController extends Controller
                 return;
             }
 
-            // If marking as unpaid (Belum), create or update debt to 1x normal billing amount
+            // If marking as unpaid (Belum), create or update debt to 1x normal billing amount minus partial akumulasi if any
             if ($newStatus === 'unpaid') {
+                $partialAkumulasi = (int) $payment->akumulasi_used;
                 $payment->update([
                     'status' => 'unpaid',
-                    'amount' => 0,
+                    'amount' => $partialAkumulasi,
                     'paid_at' => null,
                 ]);
 
+                $unpaidDebtAmount = max(0, (int) $session->amount_per_student - $partialAkumulasi);
+
                 if ($unsettledDebt) {
-                    $unsettledDebt->update(['amount' => $session->amount_per_student]);
+                    $unsettledDebt->update(['amount' => $unpaidDebtAmount]);
                 } else {
                     $hasSettledDebt = Debt::where('billing_session_id', $sessionId)
                         ->where('student_id', $studentId)
                         ->where('is_settled', true)
                         ->exists();
 
-                    if (!$hasSettledDebt) {
+                    if (!$hasSettledDebt && $unpaidDebtAmount > 0) {
                         Debt::create([
                             'student_id' => $studentId,
                             'billing_session_id' => $sessionId,
-                            'amount' => $session->amount_per_student,
+                            'amount' => $unpaidDebtAmount,
                             'is_settled' => false,
                         ]);
                     }
@@ -314,6 +433,17 @@ class BillingController extends Controller
     {
         DB::transaction(function () use ($id) {
             $session = BillingSession::findOrFail($id);
+
+            // Kembalikan saldo akumulasi yang terpakai di sesi ini jika sesi dihapus
+            $akumulasiPayments = $session->payments()->where('akumulasi_used', '>', 0)->get();
+            foreach ($akumulasiPayments as $akumulasiPayment) {
+                $akumulasi = Akumulasi::where('student_id', $akumulasiPayment->student_id)
+                    ->lockForUpdate()
+                    ->first();
+                if ($akumulasi) {
+                    $akumulasi->increment('sisa_saldo', (int) $akumulasiPayment->akumulasi_used);
+                }
+            }
 
             // Jangan hapus transaksi hutang_lunas yang sudah settled
             Transaction::where('billing_session_id', $id)

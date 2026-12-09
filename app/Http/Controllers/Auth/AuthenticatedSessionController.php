@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\LoginHistoryService;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -54,14 +54,18 @@ class AuthenticatedSessionController extends Controller
     private function verifyTurnstile(Request $request): bool
     {
         try {
-            $response = Http::asForm()
-                ->timeout(10)
-                ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                    'secret' => config('services.turnstile.secret_key'),
-                    'response' => $request->input('cf-turnstile-response'),
-                    'remoteip' => $request->ip(),
-                ]);
-        } catch (ConnectionException) {
+            $http = Http::asForm()->timeout(10);
+
+            if (app()->environment('local') && ! ini_get('curl.cainfo') && ! ini_get('openssl.cafile')) {
+                $http = $http->withoutVerifying();
+            }
+
+            $response = $http->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret' => config('services.turnstile.secret_key'),
+                'response' => $request->input('cf-turnstile-response'),
+                'remoteip' => $request->ip(),
+            ]);
+        } catch (Throwable) {
             return false;
         }
 

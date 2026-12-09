@@ -34,6 +34,11 @@ class Student extends Model
         return $this->hasMany(Debt::class)->where('is_settled', false);
     }
 
+    public function akumulasi()
+    {
+        return $this->hasOne(Akumulasi::class);
+    }
+
     public function getPaymentRateAttribute()
     {
         $totalSessions = BillingSession::count();
