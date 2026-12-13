@@ -83,7 +83,7 @@ export default function Show({ session, payments, debts, akumulasi = [], student
     };
 
     const handleCloseSession = () => {
-        if (confirm('Apakah Anda yakin ingin menutup sesi penagihan ini? Sesi yang ditutup tidak dapat diubah status pembayarannya lagi.')) {
+        if (confirm('Apakah Anda yakin ingin menutup sesi penagihan ini? Siswa yang masih berstatus Belum Bayar akan otomatis digandakan hutangnya (2x) dan masuk ke daftar tunggakan. Sesi yang ditutup tidak dapat diubah status pembayarannya lagi.')) {
             router.post(
                 `/billing/${session.id}/close`,
                 {},
@@ -567,9 +567,9 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                                         </td>
                                                         <td className="py-4 px-4">
                                                             <div className="font-bold text-gray-200">{payment.student_name}</div>
-                                                            {payment.status === 'unpaid' && payment.akumulasi_used > 0 && payment.shortfall > 0 && (
-                                                                <p className="text-[11px] font-bold text-amber-600 mt-0.5">
-                                                                    Saldo akumulasi terpakai {formatIDR(payment.akumulasi_used)} • Kurang {formatIDR(payment.shortfall)}
+                                                            {payment.status === 'unpaid' && payment.akumulasi_used > 0 && (session.status === 'closed' ? payment.debt_amount > 0 : payment.shortfall > 0) && (
+                                                                <p className={`text-[11px] font-bold mt-0.5 ${session.status === 'closed' ? 'text-rose-500' : 'text-amber-600'}`}>
+                                                                    Saldo akumulasi terpakai {formatIDR(payment.akumulasi_used)} • {session.status === 'closed' ? `Hutang 2x ${formatIDR(payment.debt_amount)}` : `Kurang ${formatIDR(payment.shortfall)}`}
                                                                 </p>
                                                             )}
                                                             {payment.status === 'paid' && payment.akumulasi_used > 0 && (
@@ -612,7 +612,12 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                                                 }`}>
                                                                     {payment.status === 'paid' ? 'Lunas' : payment.status === 'absent' ? 'Absen' : 'Belum'}
                                                                 </span>
-                                                                {payment.status === 'unpaid' && payment.akumulasi_used > 0 && payment.shortfall > 0 && (
+                                                                {payment.status === 'unpaid' && session.status === 'closed' && payment.debt_amount > 0 && (
+                                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/15 text-rose-500 border border-rose-500/25">
+                                                                        Hutang 2x ({formatIDR(payment.debt_amount)})
+                                                                    </span>
+                                                                )}
+                                                                {payment.status === 'unpaid' && session.status !== 'closed' && payment.akumulasi_used > 0 && payment.shortfall > 0 && (
                                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 border border-amber-500/25">
                                                                         Kurang {formatIDR(payment.shortfall)}
                                                                     </span>
@@ -681,7 +686,7 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                 <h4>Aturan Hutang &amp; Tunggakan</h4>
                             </div>
                             <p className="text-xs leading-relaxed text-gray-400 font-medium">
-                                Siswa berstatus <span className="text-amber-500 font-bold">Belum</span> otomatis masuk ke daftar hutang sebesar <span className="text-amber-500 font-bold">1x nominal sesi</span> ({formatIDR(session.amount_per_student)}), sedangkan siswa berstatus <span className="text-rose-400 font-bold">Absen</span> dikenakan tunggakan <span className="text-rose-400 font-bold">2 kali lipat</span> ({formatIDR(session.amount_per_student * 2)}).
+                                Selama sesi terbuka, siswa berstatus <span className="text-amber-500 font-bold">Belum</span> tercatat hutang <span className="text-amber-500 font-bold">1x nominal sesi</span> ({formatIDR(session.amount_per_student)}), sedangkan siswa <span className="text-rose-400 font-bold">Absen</span> langsung dikenakan tunggakan <span className="text-rose-400 font-bold">2x lipat</span> ({formatIDR(session.amount_per_student * 2)}). Saat <span className="text-gray-200 font-bold">sesi ditutup</span>, siswa yang masih <span className="text-amber-500 font-bold">Belum</span> bayar otomatis digandakan hutangnya (<span className="text-rose-400 font-bold">2x</span>) dan masuk ke daftar tunggakan.
                             </p>
                         </div>
 
@@ -692,7 +697,7 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                     <Sparkles className="w-5 h-5 text-accent-indigo" />
                                     Daftar Hutang / Tunggakan
                                 </h3>
-                                <p className="text-xs text-gray-500 mt-1">Daftar tunggakan aktif (Belum 1x &amp; Absen 2x) yang harus dilunasi</p>
+                                <p className="text-xs text-gray-500 mt-1">Daftar tunggakan aktif (Belum 1x, Belum 2x saat tutup sesi, &amp; Absen 2x) yang harus dilunasi</p>
                             </div>
 
                             <div className="space-y-3.5 max-h-[420px] overflow-y-auto pr-1">
@@ -706,14 +711,18 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500">
                                                     <span>Sesi: {debt.from_session_date}</span>
                                                     <span className={`px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-                                                        debt.status_type === 'absent'
+                                                        debt.status_type === 'absent' || debt.is_doubled
                                                             ? 'bg-rose-500/15 text-rose-500'
                                                             : 'bg-amber-500/15 text-amber-600'
                                                     }`}>
-                                                        {debt.status_type === 'absent' ? 'Absen 2x' : 'Belum 1x'}
+                                                        {debt.status_type === 'absent'
+                                                            ? 'Absen 2x'
+                                                            : debt.is_doubled
+                                                                ? 'Belum 2x'
+                                                                : 'Belum 1x'}
                                                     </span>
                                                 </div>
-                                                <p className={`text-xs font-black mt-1 ${debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'}`}>
+                                                <p className={`text-xs font-black mt-1 ${debt.status_type === 'absent' || debt.is_doubled ? 'text-rose-500' : 'text-amber-600'}`}>
                                                     {formatIDR(debt.amount)}
                                                 </p>
                                             </div>

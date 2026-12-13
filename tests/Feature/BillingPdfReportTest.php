@@ -195,4 +195,50 @@ class BillingPdfReportTest extends TestCase
         $this->assertStringContainsString('Halaman 1 dari 2', $pdf);
         $this->assertStringContainsString('Halaman 2 dari 2', $pdf);
     }
+
+    public function test_closed_session_pdf_reflects_doubled_unpaid_debts(): void
+    {
+        $session = BillingSession::create([
+            'user_id' => $this->user->id,
+            'billing_date' => '2026-12-12',
+            'amount_per_student' => 2000,
+            'status' => 'open',
+        ]);
+
+        $paidStudent = Student::create(['name' => 'Siswa Lunas Tutup', 'nomor_absen' => 1, 'is_active' => true]);
+        $unpaidStudent = Student::create(['name' => 'Siswa Belum Tutup', 'nomor_absen' => 2, 'is_active' => true]);
+
+        Payment::create([
+            'student_id' => $paidStudent->id,
+            'billing_session_id' => $session->id,
+            'amount' => 2000,
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+
+        Payment::create([
+            'student_id' => $unpaidStudent->id,
+            'billing_session_id' => $session->id,
+            'amount' => 0,
+            'status' => 'unpaid',
+        ]);
+        Debt::create([
+            'student_id' => $unpaidStudent->id,
+            'billing_session_id' => $session->id,
+            'amount' => 2000,
+            'is_settled' => false,
+        ]);
+
+        $this->actingAs($this->user)->post("/billing/{$session->id}/close")->assertSessionHas('success');
+
+        $response = $this->actingAs($this->user)->get("/billing/{$session->id}/pdf");
+        $response->assertStatus(200);
+
+        $pdf = $response->getContent();
+        $this->assertStringContainsString('Ditutup \\(Terkunci\\)', $pdf);
+        $this->assertStringContainsString('Belum Bayar \\(2x\\)', $pdf);
+        $this->assertStringContainsString('Hutang 2x \\(Tutup\\)', $pdf);
+        $this->assertStringContainsString('Belum \\(2x\\)', $pdf);
+        $this->assertStringContainsString('Rp 4.000', $pdf);
+    }
 }

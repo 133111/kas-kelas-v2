@@ -18,10 +18,11 @@ class StudentController extends Controller
             $query->where('name', 'like', "%{$request->search}%");
         }
 
+        $totalSessions = BillingSession::count();
+
         $students = $query->orderBy('nomor_absen')
             ->get()
-            ->map(function ($student) {
-                $totalSessions = BillingSession::count();
+            ->map(function ($student) use ($totalSessions) {
                 $paidCount = $student->payments()->where('status', 'paid')->count();
                 $absentCount = $student->payments()->where('status', 'absent')->count();
                 $totalDebt = (int) $student->debts()->where('is_settled', false)->sum('amount');
@@ -80,17 +81,37 @@ class StudentController extends Controller
         });
 
         // Active debts
-        $debts = $student->debts()
+        $rawDebts = $student->debts()
             ->where('is_settled', false)
             ->with('billingSession')
+            ->get();
+
+        $debtPayments = Payment::whereIn('billing_session_id', $rawDebts->pluck('billing_session_id')->unique())
+            ->where('student_id', $id)
             ->get()
-            ->map(function ($debt) {
-                return [
-                    'id' => $debt->id,
-                    'amount' => $debt->amount,
-                    'session_date' => $debt->billingSession->billing_date->format('d M Y'),
-                ];
-            });
+            ->keyBy('billing_session_id');
+
+        $debts = $rawDebts->map(function ($debt) use ($debtPayments) {
+            $relatedPayment = $debtPayments->get($debt->billing_session_id);
+            $statusType = $relatedPayment?->status;
+            if (! in_array($statusType, ['unpaid', 'absent'], true)) {
+                $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
+            }
+
+            $baseAmount = (int) ($debt->billingSession?->amount_per_student ?? 0);
+            $partialAkumulasi = (int) ($relatedPayment?->akumulasi_used ?? 0);
+            $normalAmount = max(0, $baseAmount - $partialAkumulasi);
+            $isDoubled = $statusType === 'absent'
+                || ($statusType === 'unpaid' && (($debt->billingSession?->status === 'closed') || (int) $debt->amount > $normalAmount));
+
+            return [
+                'id' => $debt->id,
+                'amount' => $debt->amount,
+                'session_date' => $debt->billingSession->billing_date->format('d M Y'),
+                'status_type' => $statusType,
+                'is_doubled' => $isDoubled,
+            ];
+        });
 
         return Inertia::render('Students/Show', [
             'student' => [

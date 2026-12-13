@@ -233,6 +233,49 @@ class SessionPdfReportServiceTest extends TestCase
         $this->assertStringContainsString('Nomor 45)', $pdf);
     }
 
+    public function test_closed_session_renders_doubled_unpaid_debt_labels_and_valid_xref(): void
+    {
+        $service = new SessionPdfReportService();
+
+        $user = new User(['name' => 'XII TKJ 1']);
+        $session = new BillingSession([
+            'billing_date' => Carbon::parse('2026-12-12'),
+            'amount_per_student' => 2000,
+            'status' => 'closed',
+        ]);
+        $session->id = 20;
+        $session->setRelation('user', $user);
+
+        $s1 = new Student(['name' => 'Siswa Lunas', 'nomor_absen' => 1]);
+        $s1->id = 1;
+        $s2 = new Student(['name' => 'Siswa Belum Tutup', 'nomor_absen' => 2]);
+        $s2->id = 2;
+
+        $p1 = new Payment(['student_id' => 1, 'billing_session_id' => 20, 'amount' => 2000, 'status' => 'paid', 'paid_at' => now()]);
+        $p1->setRelation('student', $s1);
+
+        $p2 = new Payment(['student_id' => 2, 'billing_session_id' => 20, 'amount' => 0, 'status' => 'unpaid']);
+        $p2->setRelation('student', $s2);
+
+        $doubledUnpaidDebt = new Debt(['student_id' => 2, 'billing_session_id' => 20, 'amount' => 4000, 'is_settled' => false]);
+        $doubledUnpaidDebt->setRelation('student', $s2);
+        $doubledUnpaidDebt->setRelation('billingSession', $session);
+
+        $pdf = $service->renderFromData(
+            session: $session,
+            allPayments: new Collection([$p1, $p2]),
+            sessionDebtsByStudent: new Collection([2 => $doubledUnpaidDebt]),
+            activeDebts: new Collection([$doubledUnpaidDebt]),
+            statusFilter: 'all'
+        );
+
+        $this->assertValidPdfXrefOffsets($pdf);
+        $this->assertStringContainsString('Belum Bayar \\(2x\\)', $pdf);
+        $this->assertStringContainsString('Hutang 2x \\(Tutup\\)', $pdf);
+        $this->assertStringContainsString('Belum \\(2x\\)', $pdf);
+        $this->assertStringContainsString('Rp 4.000', $pdf);
+    }
+
     private function assertValidPdfXrefOffsets(string $pdf): void
     {
         $this->assertMatchesRegularExpression('/startxref\s+(\d+)\s+%%EOF/', $pdf);

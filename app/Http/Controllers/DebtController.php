@@ -30,16 +30,24 @@ class DebtController extends Controller
                 $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
             }
 
+            $baseAmount = (int) ($debt->billingSession?->amount_per_student ?? 0);
+            $partialAkumulasi = (int) ($relatedPayment?->akumulasi_used ?? 0);
+            $normalAmount = max(0, $baseAmount - $partialAkumulasi);
+            $isDoubled = $statusType === 'absent'
+                || ($statusType === 'unpaid' && (($debt->billingSession?->status === 'closed') || (int) $debt->amount > $normalAmount));
+
             return [
                 'id' => $debt->id,
                 'student_id' => $debt->student_id,
                 'student_name' => $debt->student->name,
                 'nomor_absen' => $debt->student->nomor_absen,
                 'amount' => $debt->amount,
-                'akumulasi_used' => (int) ($relatedPayment?->akumulasi_used ?? 0),
+                'akumulasi_used' => $partialAkumulasi,
                 'session_date' => $debt->billingSession->billing_date->format('d M Y'),
+                'session_status' => $debt->billingSession?->status ?? 'open',
                 'created_at' => $debt->created_at->format('d M Y'),
                 'status_type' => $statusType,
+                'is_doubled' => $isDoubled,
             ];
         });
 
@@ -55,9 +63,16 @@ class DebtController extends Controller
 
     public function settle($id)
     {
-        $debt = Debt::findOrFail($id);
+        $alreadySettled = false;
 
-        DB::transaction(function () use ($debt) {
+        DB::transaction(function () use ($id, &$alreadySettled) {
+            $debt = Debt::lockForUpdate()->findOrFail($id);
+
+            if ($debt->is_settled) {
+                $alreadySettled = true;
+                return;
+            }
+
             $debt->update([
                 'is_settled' => true,
                 'settled_at' => now(),
@@ -65,6 +80,7 @@ class DebtController extends Controller
 
             $payment = Payment::where('billing_session_id', $debt->billing_session_id)
                 ->where('student_id', $debt->student_id)
+                ->lockForUpdate()
                 ->first();
 
             if ($payment && $payment->status === 'unpaid') {
@@ -86,6 +102,10 @@ class DebtController extends Controller
                 'transaction_date' => now()->toDateString(),
             ]);
         });
+
+        if ($alreadySettled) {
+            return back()->with('success', 'Hutang ini sudah dilunasi sebelumnya.');
+        }
 
         return back()->with('success', 'Hutang berhasil dilunasi.');
     }

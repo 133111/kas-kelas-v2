@@ -116,7 +116,9 @@ export default function Index({ sessions }) {
                     >
                         {sessions.map((session, index) => {
                             const isCompleted = session.status === 'closed';
-                            const progressPercentage = (session.paid_count / session.total_students) * 100;
+                            const progressPercentage = session.total_students > 0
+                                ? (session.paid_count / session.total_students) * 100
+                                : 0;
                             
                             return (
                                 <motion.div 
@@ -209,18 +211,16 @@ export default function Index({ sessions }) {
                                             <ChevronRight className="w-3.5 h-3.5 group-hover/link:translate-x-1 transition-transform" />
                                         </Link>
 
-                                        {!isCompleted && (
-                                            <a
-                                                href={`/billing/${session.id}/pdf`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
-                                                title="Cetak Laporan Kas PDF Sesi Ini (Tabel Excel)"
-                                            >
-                                                <Printer className="w-3.5 h-3.5" />
-                                                Cetak PDF
-                                            </a>
-                                        )}
+                                        <a
+                                            href={`/billing/${session.id}/pdf`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
+                                            title="Cetak Laporan Kas PDF Sesi Ini (Tabel Excel)"
+                                        >
+                                            <Printer className="w-3.5 h-3.5" />
+                                            Cetak PDF
+                                        </a>
                                     </div>
                                 </motion.div>
                             );

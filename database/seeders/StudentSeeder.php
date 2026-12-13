@@ -49,7 +49,10 @@ class StudentSeeder extends Seeder
         ];
 
         foreach ($students as $student) {
-            Student::create($student);
+            Student::firstOrCreate(
+                ['nomor_absen' => $student['nomor_absen']],
+                $student
+            );
         }
     }
 }

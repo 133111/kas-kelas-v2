@@ -217,11 +217,15 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                             Sesi {debt.session_date}
                                                         </span>
                                                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                                            debt.status_type === 'absent'
+                                                            debt.status_type === 'absent' || debt.is_doubled
                                                                 ? 'bg-rose-500/15 text-rose-500'
                                                                 : 'bg-amber-500/15 text-amber-600'
                                                         }`}>
-                                                            {debt.status_type === 'absent' ? 'Absen (2x)' : 'Belum (1x)'}
+                                                            {debt.status_type === 'absent'
+                                                                ? 'Absen (2x)'
+                                                                : debt.is_doubled
+                                                                    ? 'Belum (2x)'
+                                                                    : 'Belum (1x)'}
                                                         </span>
                                                         {debt.akumulasi_used > 0 && (
                                                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600">
@@ -231,7 +235,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                     </div>
                                                 </td>
                                                 <td className={`py-4 px-4 text-right font-black group-hover:scale-105 transition-transform origin-right ${
-                                                    debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'
+                                                    debt.status_type === 'absent' || debt.is_doubled ? 'text-rose-500' : 'text-amber-600'
                                                 }`}>
                                                     {formatIDR(debt.amount)}
                                                 </td>

@@ -87,6 +87,7 @@ class SessionPdfReportService
             ->values();
 
         $sessionDebtsByStudent = Debt::where('billing_session_id', $session->id)
+            ->orderByDesc('is_settled')
             ->get()
             ->keyBy('student_id');
 
@@ -98,12 +99,18 @@ class SessionPdfReportService
             ->sortBy(fn (Debt $d) => $d->student?->nomor_absen ?? 9999)
             ->values();
 
+        $activeDebtPaymentsByKey = Payment::whereIn('billing_session_id', $activeDebts->pluck('billing_session_id')->unique())
+            ->whereIn('student_id', $activeDebts->pluck('student_id')->unique())
+            ->get()
+            ->keyBy(fn (Payment $p) => $p->billing_session_id . '_' . $p->student_id);
+
         return $this->renderFromData(
             session: $session,
             allPayments: $allPayments,
             sessionDebtsByStudent: $sessionDebtsByStudent,
             activeDebts: $activeDebts,
-            statusFilter: $statusFilter
+            statusFilter: $statusFilter,
+            activeDebtPaymentsByKey: $activeDebtPaymentsByKey
         );
     }
 
@@ -113,13 +120,15 @@ class SessionPdfReportService
      * @param  Collection<int, Payment>  $allPayments
      * @param  Collection<int|string, Debt>  $sessionDebtsByStudent
      * @param  Collection<int, Debt>  $activeDebts
+     * @param  Collection<string, Payment>|null  $activeDebtPaymentsByKey
      */
     public function renderFromData(
         BillingSession $session,
         Collection $allPayments,
         Collection $sessionDebtsByStudent,
         Collection $activeDebts,
-        string $statusFilter = 'all'
+        string $statusFilter = 'all',
+        ?Collection $activeDebtPaymentsByKey = null
     ): string {
         $this->pages = [];
         $this->currentPage = -1;
@@ -232,6 +241,7 @@ class SessionPdfReportService
                 $studentName = $payment->student?->name ?? 'Siswa #' . $payment->student_id;
                 $absen = (string) ($payment->student?->nomor_absen ?? '-');
                 $sessionDebt = $sessionDebtsByStudent->get($payment->student_id);
+                $isDoubledUnpaid = false;
 
                 if ($payment->status === 'paid') {
                     $statusLabel = 'Lunas';
@@ -267,13 +277,21 @@ class SessionPdfReportService
                     $paidText = $this->formatRupiah((int) $payment->amount);
                     $debtAmount = $sessionDebt ? (int) $sessionDebt->amount : 0;
                     $debtText = $debtAmount > 0 ? $this->formatRupiah($debtAmount) : '-';
-                    if ((int) ($payment->akumulasi_used ?? 0) > 0 && $debtAmount > 0) {
+                    $baseExpected = max(0, (int) $session->amount_per_student - (int) ($payment->akumulasi_used ?? 0));
+                    $isDoubledUnpaid = $sessionDebt && ($session->status === 'closed' || $debtAmount > $baseExpected);
+
+                    if ($sessionDebt && $sessionDebt->is_settled) {
+                        $noteText = 'Hutang lunas';
+                    } elseif ($isDoubledUnpaid) {
+                        $noteText = (int) ($payment->akumulasi_used ?? 0) > 0
+                            ? 'Akumulasi -> 2x'
+                            : 'Hutang 2x (Tutup)';
+                    } elseif ((int) ($payment->akumulasi_used ?? 0) > 0 && $debtAmount > 0) {
                         $noteText = 'Kurang ' . $this->formatRupiah($debtAmount);
                     } else {
-                        $noteText = $sessionDebt
-                            ? ($sessionDebt->is_settled ? 'Hutang lunas' : 'Hutang sesi (1x)')
-                            : 'Belum bayar';
+                        $noteText = $sessionDebt ? 'Hutang sesi (1x)' : 'Belum bayar';
                     }
+
                     $displayedDebtTotal += $debtAmount;
                     $displayedUnpaidCount++;
                 }
@@ -296,7 +314,7 @@ class SessionPdfReportService
                     $debtColor = [153, 27, 27];
                     $debtBold = true;
                 } elseif ($payment->status === 'unpaid' && $debtText !== '-') {
-                    $debtColor = [146, 64, 14];
+                    $debtColor = $isDoubledUnpaid ? [153, 27, 27] : [146, 64, 14];
                     $debtBold = true;
                 }
 
@@ -399,18 +417,33 @@ class SessionPdfReportService
                     ? $this->formatIndonesianDate($debt->billingSession->billing_date)
                     : '-';
 
-                $isAbsentDebt = false;
+                $relatedPayment = null;
                 if ((int) $debt->billing_session_id === (int) $session->id) {
-                    $sessionPayment = $allPayments->firstWhere('student_id', $debt->student_id);
-                    $isAbsentDebt = $sessionPayment?->status === 'absent';
-                } else {
-                    $baseAmount = (int) ($debt->billingSession?->amount_per_student ?? $session->amount_per_student);
-                    $isAbsentDebt = (int) $debt->amount > $baseAmount;
+                    $relatedPayment = $allPayments->firstWhere('student_id', $debt->student_id);
+                } elseif ($activeDebtPaymentsByKey !== null) {
+                    $relatedPayment = $activeDebtPaymentsByKey->get($debt->billing_session_id . '_' . $debt->student_id);
                 }
 
-                $debtBadgeText = $isAbsentDebt ? 'Absen (2x)' : 'Belum (1x)';
-                $debtBadgeFill = $isAbsentDebt ? [254, 226, 226] : [254, 243, 199];
-                $debtBadgeColor = $isAbsentDebt ? [153, 27, 27] : [146, 64, 14];
+                $debtSession = $debt->billingSession ?? ((int) $debt->billing_session_id === (int) $session->id ? $session : null);
+                $baseAmount = (int) ($debtSession?->amount_per_student ?? $session->amount_per_student);
+                $partialAkumulasi = (int) ($relatedPayment?->akumulasi_used ?? 0);
+                $normalAmount = max(0, $baseAmount - $partialAkumulasi);
+                $paymentStatus = $relatedPayment?->status;
+
+                if ($paymentStatus === 'absent') {
+                    $debtBadgeText = 'Absen (2x)';
+                    $isRedBadge = true;
+                } elseif ($paymentStatus === 'unpaid') {
+                    $isDoubled = ($debtSession?->status === 'closed') || ((int) $debt->amount > $normalAmount);
+                    $debtBadgeText = $isDoubled ? 'Belum (2x)' : 'Belum (1x)';
+                    $isRedBadge = $isDoubled;
+                } else {
+                    $isRedBadge = (int) $debt->amount > $baseAmount;
+                    $debtBadgeText = $isRedBadge ? 'Absen (2x)' : 'Belum (1x)';
+                }
+
+                $debtBadgeFill = $isRedBadge ? [254, 226, 226] : [254, 243, 199];
+                $debtBadgeColor = $isRedBadge ? [153, 27, 27] : [146, 64, 14];
 
                 $nameLines = $this->wrapText($debtStudentName, $debtColumns[2]['width'] - 10.0, 8.2, false);
                 $rowHeight = max(18.0, (count($nameLines) * 10.5) + 7.5);
@@ -560,10 +593,15 @@ class SessionPdfReportService
         $this->drawText($rightX + 8.0, $rightY + 12.0, 'RINGKASAN STATUS PEMBAYARAN', 8.0, true, [255, 255, 255]);
         $rightY += 18.0;
 
+        $isSessionClosed = $session->status === 'closed';
+        $unpaidLabel = $isSessionClosed ? 'Belum Bayar (2x)' : 'Belum Bayar (1x)';
+        $unpaidFill = $isSessionClosed ? [254, 226, 226] : [254, 243, 199];
+        $unpaidColor = $isSessionClosed ? [153, 27, 27] : [146, 64, 14];
+
         $rightRows = [
             ['Total Siswa', "{$totalStudents} Siswa", [255, 255, 255], [15, 23, 42]],
             ['Sudah Bayar (Lunas)', "{$paidCount} Siswa (" . $this->formatRupiah($totalCollected) . ')', [220, 252, 231], [22, 101, 52]],
-            ['Belum Bayar (1x)', "{$unpaidCount} Siswa" . ($unpaidDebtTotal > 0 ? ' (' . $this->formatRupiah($unpaidDebtTotal) . ')' : ''), [254, 243, 199], [146, 64, 14]],
+            [$unpaidLabel, "{$unpaidCount} Siswa" . ($unpaidDebtTotal > 0 ? ' (' . $this->formatRupiah($unpaidDebtTotal) . ')' : ''), $unpaidFill, $unpaidColor],
             ['Absen / Hutang (2x)', "{$absentCount} Siswa" . ($absentDebtTotal > 0 ? ' (' . $this->formatRupiah($absentDebtTotal) . ')' : ''), [254, 226, 226], [153, 27, 27]],
             ['Tingkat Kelunasan', "{$completionPercent}%", [240, 253, 250], [13, 148, 136]],
         ];

@@ -374,8 +374,21 @@ export default function Show({ student, paymentHistory, chartData, debts }) {
                                             className="p-3.5 rounded-xl bg-dark-surface/50 border border-dark-border/40 flex items-center justify-between gap-3 transition-colors"
                                         >
                                             <div className="min-w-0 space-y-0.5">
-                                                <p className="text-xs text-gray-400 font-medium">Asal Sesi: <span className="font-bold text-gray-300">{debt.session_date}</span></p>
-                                                <p className="text-xs font-black text-rose-400 mt-1.5">{formatIDR(debt.amount)}</p>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <p className="text-xs text-gray-400 font-medium">Asal Sesi: <span className="font-bold text-gray-300">{debt.session_date}</span></p>
+                                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                                        debt.status_type === 'absent' || debt.is_doubled
+                                                            ? 'bg-rose-500/15 text-rose-400'
+                                                            : 'bg-amber-500/15 text-amber-400'
+                                                    }`}>
+                                                        {debt.status_type === 'absent'
+                                                            ? 'Absen 2x'
+                                                            : debt.is_doubled
+                                                                ? 'Belum 2x'
+                                                                : 'Belum 1x'}
+                                                    </span>
+                                                </div>
+                                                <p className={`text-xs font-black mt-1.5 ${debt.status_type === 'absent' || debt.is_doubled ? 'text-rose-400' : 'text-amber-400'}`}>{formatIDR(debt.amount)}</p>
                                             </div>
 
                                             <button

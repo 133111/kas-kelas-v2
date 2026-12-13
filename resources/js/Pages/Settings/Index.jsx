@@ -100,8 +100,12 @@ export default function Index({ appInfo }) {
                                 <span className="font-bold text-gray-200">{formatIDR(appInfo.default_billing_amount)}</span>
                             </div>
                             <div className="flex justify-between py-1.5 border-b border-dark-border/40">
-                                <span className="text-gray-400">Hutang Status Belum</span>
+                                <span className="text-gray-400">Hutang Belum (Sesi Aktif)</span>
                                 <span className="font-bold text-amber-600">1x ({formatIDR(appInfo.default_billing_amount)})</span>
+                            </div>
+                            <div className="flex justify-between py-1.5 border-b border-dark-border/40">
+                                <span className="text-gray-400">Hutang Belum (Sesi Ditutup)</span>
+                                <span className="font-bold text-rose-500">{appInfo.debt_multiplier}x ({formatIDR(appInfo.default_billing_amount * appInfo.debt_multiplier)})</span>
                             </div>
                             <div className="flex justify-between py-1.5">
                                 <span className="text-gray-400">Sanksi Status Absen</span>

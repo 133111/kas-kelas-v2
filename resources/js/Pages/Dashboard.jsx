@@ -348,7 +348,7 @@ export default function Dashboard({ stats, monthlyData, recentSessions, recentTr
                                                         <div className="w-20 bg-dark-surface h-1.5 rounded-full overflow-hidden">
                                                             <motion.div 
                                                                 initial={{ width: 0 }}
-                                                                animate={{ width: `${(session.paid_count / session.total_students) * 100}%` }}
+                                                                animate={{ width: `${session.total_students > 0 ? (session.paid_count / session.total_students) * 100 : 0}%` }}
                                                                 transition={{ duration: 1, delay: idx * 0.1, ease: 'easeOut' }}
                                                                 className="bg-accent-teal h-full rounded-full"
                                                             />
