@@ -10,4 +10,20 @@ export default defineConfig({
         }),
         react(),
     ],
+    build: {
+        target: 'es2020',
+        cssCodeSplit: true,
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (!id.includes('node_modules')) return;
+                    if (id.includes('recharts') || id.includes('d3-')) return 'vendor-recharts';
+                    if (id.includes('framer-motion')) return 'vendor-motion';
+                    if (id.includes('lucide-react')) return 'vendor-icons';
+                    if (id.includes('@inertiajs')) return 'vendor-inertia';
+                    if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+                },
+            },
+        },
+    },
 });

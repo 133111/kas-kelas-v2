@@ -219,21 +219,15 @@ class BillingController extends Controller
                 $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
             }
 
-            $baseAmount = (int) ($debt->billingSession?->amount_per_student ?? 0);
-            $partialAkumulasi = (int) ($relatedPayment?->akumulasi_used ?? 0);
-            $normalAmount = max(0, $baseAmount - $partialAkumulasi);
-            $isDoubled = $statusType === 'absent'
-                || ($statusType === 'unpaid' && (($debt->billingSession?->status === 'closed') || (int) $debt->amount > $normalAmount));
-
             return [
                 'id' => $debt->id,
                 'student_id' => $debt->student_id,
                 'student_name' => $debt->student->name,
-                'amount' => $debt->amount,
+                'amount' => (int) $debt->amount,
                 'from_session_date' => $debt->billingSession->billing_date->format('d M Y'),
                 'session_status' => $debt->billingSession?->status ?? 'open',
                 'status_type' => $statusType,
-                'is_doubled' => $isDoubled,
+                'is_doubled' => false,
             ];
         });
 
@@ -378,7 +372,7 @@ class BillingController extends Controller
                 ->where('is_settled', false)
                 ->first();
 
-            // If marking as absent, create or update debt to 2x (multiplier) minus partial akumulasi if any
+            // If marking as absent, create or update debt to 1x session amount minus partial akumulasi if any
             if ($newStatus === 'absent') {
                 $partialAkumulasi = (int) $payment->akumulasi_used;
                 $payment->update([
@@ -387,8 +381,7 @@ class BillingController extends Controller
                     'paid_at' => null,
                 ]);
 
-                $debtMultiplier = (int) Setting::getValue('debt_multiplier', 2);
-                $absentDebtAmount = max(0, ($session->amount_per_student * $debtMultiplier) - $partialAkumulasi);
+                $absentDebtAmount = max(0, (int) $session->amount_per_student - $partialAkumulasi);
 
                 if ($unsettledDebt) {
                     $unsettledDebt->update(['amount' => $absentDebtAmount]);
@@ -447,26 +440,25 @@ class BillingController extends Controller
 
     public function close($id)
     {
-        $doubledCount = 0;
+        $unpaidDebtCount = 0;
 
-        DB::transaction(function () use ($id, &$doubledCount) {
+        DB::transaction(function () use ($id, &$unpaidDebtCount) {
             $session = BillingSession::lockForUpdate()->findOrFail($id);
 
             if ($session->status === 'closed') {
                 return;
             }
 
-            $debtMultiplier = max(1, (int) Setting::getValue('debt_multiplier', 2));
             $sessionAmount = (int) $session->amount_per_student;
 
             $unpaidPayments = Payment::where('billing_session_id', $session->id)
-                ->where('status', 'unpaid')
+                ->whereIn('status', ['unpaid', 'absent'])
                 ->lockForUpdate()
                 ->get();
 
             foreach ($unpaidPayments as $payment) {
                 $partialAkumulasi = (int) $payment->akumulasi_used;
-                $doubledDebtAmount = max(0, ($sessionAmount * $debtMultiplier) - $partialAkumulasi);
+                $debtAmount = max(0, $sessionAmount - $partialAkumulasi);
 
                 $unsettledDebt = Debt::where('billing_session_id', $session->id)
                     ->where('student_id', $payment->student_id)
@@ -475,22 +467,22 @@ class BillingController extends Controller
                     ->first();
 
                 if ($unsettledDebt) {
-                    $unsettledDebt->update(['amount' => $doubledDebtAmount]);
-                    $doubledCount++;
+                    $unsettledDebt->update(['amount' => $debtAmount]);
+                    $unpaidDebtCount++;
                 } else {
                     $hasSettledDebt = Debt::where('billing_session_id', $session->id)
                         ->where('student_id', $payment->student_id)
                         ->where('is_settled', true)
                         ->exists();
 
-                    if (! $hasSettledDebt && $doubledDebtAmount > 0) {
+                    if (! $hasSettledDebt && $debtAmount > 0) {
                         Debt::create([
                             'student_id' => $payment->student_id,
                             'billing_session_id' => $session->id,
-                            'amount' => $doubledDebtAmount,
+                            'amount' => $debtAmount,
                             'is_settled' => false,
                         ]);
-                        $doubledCount++;
+                        $unpaidDebtCount++;
                     }
                 }
             }
@@ -499,8 +491,8 @@ class BillingController extends Controller
         });
 
         $message = 'Sesi penagihan ditutup.';
-        if ($doubledCount > 0) {
-            $message .= " {$doubledCount} siswa yang belum bayar digandakan hutangnya dan masuk ke daftar tunggakan.";
+        if ($unpaidDebtCount > 0) {
+            $message .= " {$unpaidDebtCount} siswa yang belum bayar/absen tercatat dalam daftar tunggakan sesuai nominal sesi.";
         }
 
         return back()->with('success', $message);

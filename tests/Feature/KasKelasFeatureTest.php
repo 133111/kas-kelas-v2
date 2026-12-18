@@ -84,7 +84,7 @@ class KasKelasFeatureTest extends TestCase
             'amount' => 2000,
         ]);
 
-        // Absent payment creates/updates debt to 2x (4000)
+        // Absent payment creates/updates debt to 1x (2000)
         $absentResponse = $this->actingAs($this->user)->post("/billing/{$session->id}/pay/{$student->id}", [
             'status' => 'absent',
         ]);
@@ -92,7 +92,7 @@ class KasKelasFeatureTest extends TestCase
         $this->assertDatabaseHas('debts', [
             'student_id' => $student->id,
             'billing_session_id' => $session->id,
-            'amount' => 4000,
+            'amount' => 2000,
             'is_settled' => false,
         ]);
 
@@ -109,32 +109,38 @@ class KasKelasFeatureTest extends TestCase
             'is_settled' => false,
         ]);
 
-        // Close session
+        // Close session keeps 1x debt (no doubling)
         $closeResponse = $this->actingAs($this->user)->post("/billing/{$session->id}/close");
         $closeResponse->assertSessionHas('success');
         $this->assertEquals('closed', $session->fresh()->status);
 
-        // Unpaid ('Belum') debt is doubled to 2x (4000) on close and enters debts list
         $this->assertDatabaseHas('debts', [
             'student_id' => $student->id,
             'billing_session_id' => $session->id,
-            'amount' => 4000,
+            'amount' => 2000,
             'is_settled' => false,
         ]);
 
-        // Closing again does not double the debt again
+        // Closing again does not change the debt amount
         $this->actingAs($this->user)->post("/billing/{$session->id}/close");
         $this->assertDatabaseHas('debts', [
             'student_id' => $student->id,
             'billing_session_id' => $session->id,
-            'amount' => 4000,
+            'amount' => 2000,
             'is_settled' => false,
         ]);
     }
 
-    public function test_closing_session_doubles_only_unpaid_students_and_exposes_doubled_debt_flag(): void
+    public function test_closing_session_keeps_1x_debt_and_settles_per_session(): void
     {
-        $session = BillingSession::create([
+        $session1 = BillingSession::create([
+            'user_id' => $this->user->id,
+            'billing_date' => now()->subDay()->toDateString(),
+            'amount_per_student' => 1000,
+            'status' => 'open',
+        ]);
+
+        $session2 = BillingSession::create([
             'user_id' => $this->user->id,
             'billing_date' => now()->toDateString(),
             'amount_per_student' => 2000,
@@ -148,7 +154,7 @@ class KasKelasFeatureTest extends TestCase
 
         Payment::create([
             'student_id' => $paidStudent->id,
-            'billing_session_id' => $session->id,
+            'billing_session_id' => $session2->id,
             'amount' => 2000,
             'status' => 'paid',
             'paid_at' => now(),
@@ -156,65 +162,61 @@ class KasKelasFeatureTest extends TestCase
 
         Payment::create([
             'student_id' => $unpaidStudent->id,
-            'billing_session_id' => $session->id,
+            'billing_session_id' => $session1->id,
             'amount' => 0,
             'status' => 'unpaid',
         ]);
-        Debt::create([
+        $debt1 = Debt::create([
             'student_id' => $unpaidStudent->id,
-            'billing_session_id' => $session->id,
+            'billing_session_id' => $session1->id,
+            'amount' => 1000,
+            'is_settled' => false,
+        ]);
+
+        Payment::create([
+            'student_id' => $unpaidStudent->id,
+            'billing_session_id' => $session2->id,
+            'amount' => 0,
+            'status' => 'unpaid',
+        ]);
+        $debt2 = Debt::create([
+            'student_id' => $unpaidStudent->id,
+            'billing_session_id' => $session2->id,
             'amount' => 2000,
             'is_settled' => false,
         ]);
 
         Payment::create([
             'student_id' => $absentStudent->id,
-            'billing_session_id' => $session->id,
+            'billing_session_id' => $session2->id,
             'amount' => 0,
             'status' => 'absent',
         ]);
         Debt::create([
             'student_id' => $absentStudent->id,
-            'billing_session_id' => $session->id,
-            'amount' => 4000,
+            'billing_session_id' => $session2->id,
+            'amount' => 2000,
             'is_settled' => false,
         ]);
 
-        $this->actingAs($this->user)->post("/billing/{$session->id}/close")->assertSessionHas('success');
+        $this->actingAs($this->user)->post("/billing/{$session2->id}/close")->assertSessionHas('success');
 
-        $this->assertEquals('closed', $session->fresh()->status);
+        $this->assertEquals('closed', $session2->fresh()->status);
 
         // Paid student still has no debt
         $this->assertDatabaseMissing('debts', [
             'student_id' => $paidStudent->id,
-            'billing_session_id' => $session->id,
+            'billing_session_id' => $session2->id,
         ]);
 
-        // Unpaid student's debt is doubled to 4000
-        $this->assertDatabaseHas('debts', [
-            'student_id' => $unpaidStudent->id,
-            'billing_session_id' => $session->id,
-            'amount' => 4000,
-            'is_settled' => false,
-        ]);
+        // Unpaid student's debt across 2 sessions sums to 3000 (1000 + 2000)
+        $this->assertSame(3000, (int) $unpaidStudent->debts()->where('is_settled', false)->sum('amount'));
 
-        // Absent student remains 4000 (not 8000)
-        $this->assertDatabaseHas('debts', [
-            'student_id' => $absentStudent->id,
-            'billing_session_id' => $session->id,
-            'amount' => 4000,
-            'is_settled' => false,
-        ]);
-
-        // Debts index shows both with is_doubled = true
-        $debtsResponse = $this->actingAs($this->user)->get('/debts');
-        $debtsResponse->assertStatus(200);
-        $props = $debtsResponse->original->getData()['page']['props'];
-        $unpaidDebtProp = collect($props['debts'])->firstWhere('student_id', $unpaidStudent->id);
-        $this->assertNotNull($unpaidDebtProp);
-        $this->assertSame(4000, (int) $unpaidDebtProp['amount']);
-        $this->assertSame('unpaid', $unpaidDebtProp['status_type']);
-        $this->assertTrue($unpaidDebtProp['is_doubled']);
+        // Settling session 1 debt only settles debt1 (1000), leaving debt2 (2000) active
+        $this->actingAs($this->user)->post("/debts/{$debt1->id}/settle")->assertSessionHas('success');
+        $this->assertTrue($debt1->fresh()->is_settled);
+        $this->assertFalse($debt2->fresh()->is_settled);
+        $this->assertSame(2000, (int) $unpaidStudent->debts()->where('is_settled', false)->sum('amount'));
     }
 
     public function test_seeding_twice_does_not_duplicate_students_and_settling_debt_twice_does_not_duplicate_transaction(): void

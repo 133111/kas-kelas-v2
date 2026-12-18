@@ -1,17 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Head, Link } from '@inertiajs/react';
-import { motion, useInView } from 'framer-motion';
-import { 
-    AreaChart, 
-    Area, 
-    XAxis, 
-    YAxis, 
-    CartesianGrid, 
-    Tooltip, 
-    ResponsiveContainer,
-    Legend
-} from 'recharts';
+import { motion } from 'framer-motion';
 import { 
     Wallet, 
     TrendingUp, 
@@ -26,34 +16,42 @@ import {
     Activity
 } from 'lucide-react';
 
-// Animated counter component
-function AnimatedCounter({ value, formatFn, duration = 1200 }) {
-    const [display, setDisplay] = useState(0);
+const DashboardChart = lazy(() => import('@/Components/DashboardChart'));
+
+// Zero-rerender animated counter using requestAnimationFrame
+function AnimatedCounter({ value, formatFn, duration = 450 }) {
     const ref = useRef(null);
-    const isInView = useInView(ref, { once: true });
 
     useEffect(() => {
-        if (!isInView) return;
+        const el = ref.current;
+        if (!el) return;
         const target = Number(value) || 0;
-        if (target <= 0) {
-            setDisplay(target);
+        const format = formatFn || ((v) => String(v));
+
+        if (target <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            el.textContent = format(target);
             return;
         }
-        let start = 0;
-        const step = target / (duration / 16);
-        const timer = setInterval(() => {
-            start += step;
-            if (start >= target) {
-                setDisplay(target);
-                clearInterval(timer);
-            } else {
-                setDisplay(Math.floor(start));
-            }
-        }, 16);
-        return () => clearInterval(timer);
-    }, [isInView, value, duration]);
 
-    return <span ref={ref}>{formatFn ? formatFn(display) : display}</span>;
+        let rafId = 0;
+        const startTime = performance.now();
+
+        const tick = (now) => {
+            const progress = Math.min(1, (now - startTime) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = format(Math.floor(target * eased));
+            if (progress < 1) {
+                rafId = requestAnimationFrame(tick);
+            } else {
+                el.textContent = format(target);
+            }
+        };
+
+        rafId = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(rafId);
+    }, [value, formatFn, duration]);
+
+    return <span ref={ref}>{formatFn ? formatFn(Number(value) || 0) : value}</span>;
 }
 
 export default function Dashboard({ stats, monthlyData, recentSessions, recentTransactions }) {
@@ -214,26 +212,9 @@ export default function Dashboard({ stats, monthlyData, recentSessions, recentTr
                         </div>
 
                         <div className="h-72 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                    <defs>
-                                        <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
-                                            <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                                        </linearGradient>
-                                        <linearGradient id="colorExpense" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.2}/>
-                                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#2e3348" opacity={0.3} />
-                                    <XAxis dataKey="month" stroke="#9ca3af" fontSize={11} tickLine={false} />
-                                    <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} tickFormatter={(val) => `Rp ${val/1000}k`} />
-                                    <Tooltip content={<CustomTooltip />} />
-                                    <Area type="monotone" dataKey="income" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorIncome)" />
-                                    <Area type="monotone" dataKey="expense" stroke="#f59e0b" strokeWidth={2.5} fillOpacity={1} fill="url(#colorExpense)" />
-                                </AreaChart>
-                            </ResponsiveContainer>
+                            <Suspense fallback={<div className="h-full w-full rounded-xl bg-dark-surface/40 animate-pulse" />}>
+                                <DashboardChart monthlyData={monthlyData} formatIDR={formatIDR} />
+                            </Suspense>
                         </div>
                     </motion.div>
 

@@ -98,18 +98,12 @@ class StudentController extends Controller
                 $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
             }
 
-            $baseAmount = (int) ($debt->billingSession?->amount_per_student ?? 0);
-            $partialAkumulasi = (int) ($relatedPayment?->akumulasi_used ?? 0);
-            $normalAmount = max(0, $baseAmount - $partialAkumulasi);
-            $isDoubled = $statusType === 'absent'
-                || ($statusType === 'unpaid' && (($debt->billingSession?->status === 'closed') || (int) $debt->amount > $normalAmount));
-
             return [
                 'id' => $debt->id,
-                'amount' => $debt->amount,
+                'amount' => (int) $debt->amount,
                 'session_date' => $debt->billingSession->billing_date->format('d M Y'),
                 'status_type' => $statusType,
-                'is_doubled' => $isDoubled,
+                'is_doubled' => false,
             ];
         });
 

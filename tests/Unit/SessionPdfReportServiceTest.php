@@ -48,7 +48,7 @@ class SessionPdfReportServiceTest extends TestCase
         $unpaidDebt->setRelation('student', $s2);
         $unpaidDebt->setRelation('billingSession', $session);
 
-        $absentDebt = new Debt(['student_id' => 3, 'billing_session_id' => 10, 'amount' => 4000, 'is_settled' => false]);
+        $absentDebt = new Debt(['student_id' => 3, 'billing_session_id' => 10, 'amount' => 2000, 'is_settled' => false]);
         $absentDebt->setRelation('student', $s3);
         $absentDebt->setRelation('billingSession', $session);
 
@@ -73,9 +73,8 @@ class SessionPdfReportServiceTest extends TestCase
         $this->assertStringContainsString('Belum Bayar', $pdf);
         $this->assertStringContainsString('Absen / Hutang', $pdf);
         $this->assertStringContainsString('Belum \\(1x\\)', $pdf);
-        $this->assertStringContainsString('Absen \\(2x\\)', $pdf);
+        $this->assertStringContainsString('Absen \\(1x\\)', $pdf);
         $this->assertStringContainsString('Rp 2.000', $pdf);
-        $this->assertStringContainsString('Rp 4.000', $pdf);
         $this->assertStringContainsString('RINCIAN TUNGGAKAN / HUTANG AKTIF SISWA', $pdf);
         $this->assertStringContainsString('Halaman 1 dari 1', $pdf);
     }
@@ -162,7 +161,7 @@ class SessionPdfReportServiceTest extends TestCase
         $unpaidDebt->setRelation('student', $unpaidStudent);
         $unpaidDebt->setRelation('billingSession', $session);
 
-        $absentDebt = new Debt(['student_id' => 3, 'billing_session_id' => 13, 'amount' => 4000, 'is_settled' => false]);
+        $absentDebt = new Debt(['student_id' => 3, 'billing_session_id' => 13, 'amount' => 2000, 'is_settled' => false]);
         $absentDebt->setRelation('student', $absentStudent);
         $absentDebt->setRelation('billingSession', $session);
 
@@ -184,7 +183,7 @@ class SessionPdfReportServiceTest extends TestCase
         $this->assertStringNotContainsString('Siswa Lunas Test', $absentPdf);
         $this->assertStringNotContainsString('Siswa Belum Test', $absentPdf);
         $this->assertStringContainsString('RINCIAN TUNGGAKAN / HUTANG AKTIF SISWA', $absentPdf);
-        $this->assertStringContainsString('Absen \\(2x\\)', $absentPdf);
+        $this->assertStringContainsString('Absen \\(1x\\)', $absentPdf);
     }
 
     public function test_paginates_cleanly_for_many_students_with_long_names(): void
@@ -233,18 +232,26 @@ class SessionPdfReportServiceTest extends TestCase
         $this->assertStringContainsString('Nomor 45)', $pdf);
     }
 
-    public function test_closed_session_renders_doubled_unpaid_debt_labels_and_valid_xref(): void
+    public function test_closed_session_renders_accumulated_student_debts_in_single_row_and_valid_xref(): void
     {
         $service = new SessionPdfReportService();
 
         $user = new User(['name' => 'XII TKJ 1']);
-        $session = new BillingSession([
+        $session1 = new BillingSession([
+            'billing_date' => Carbon::parse('2026-12-05'),
+            'amount_per_student' => 1000,
+            'status' => 'closed',
+        ]);
+        $session1->id = 19;
+        $session1->setRelation('user', $user);
+
+        $session2 = new BillingSession([
             'billing_date' => Carbon::parse('2026-12-12'),
             'amount_per_student' => 2000,
             'status' => 'closed',
         ]);
-        $session->id = 20;
-        $session->setRelation('user', $user);
+        $session2->id = 20;
+        $session2->setRelation('user', $user);
 
         $s1 = new Student(['name' => 'Siswa Lunas', 'nomor_absen' => 1]);
         $s1->id = 1;
@@ -257,23 +264,28 @@ class SessionPdfReportServiceTest extends TestCase
         $p2 = new Payment(['student_id' => 2, 'billing_session_id' => 20, 'amount' => 0, 'status' => 'unpaid']);
         $p2->setRelation('student', $s2);
 
-        $doubledUnpaidDebt = new Debt(['student_id' => 2, 'billing_session_id' => 20, 'amount' => 4000, 'is_settled' => false]);
-        $doubledUnpaidDebt->setRelation('student', $s2);
-        $doubledUnpaidDebt->setRelation('billingSession', $session);
+        $debt1 = new Debt(['student_id' => 2, 'billing_session_id' => 19, 'amount' => 1000, 'is_settled' => false]);
+        $debt1->setRelation('student', $s2);
+        $debt1->setRelation('billingSession', $session1);
+
+        $debt2 = new Debt(['student_id' => 2, 'billing_session_id' => 20, 'amount' => 2000, 'is_settled' => false]);
+        $debt2->setRelation('student', $s2);
+        $debt2->setRelation('billingSession', $session2);
 
         $pdf = $service->renderFromData(
-            session: $session,
+            session: $session2,
             allPayments: new Collection([$p1, $p2]),
-            sessionDebtsByStudent: new Collection([2 => $doubledUnpaidDebt]),
-            activeDebts: new Collection([$doubledUnpaidDebt]),
+            sessionDebtsByStudent: new Collection([2 => $debt2]),
+            activeDebts: new Collection([$debt1, $debt2]),
             statusFilter: 'all'
         );
 
         $this->assertValidPdfXrefOffsets($pdf);
-        $this->assertStringContainsString('Belum Bayar \\(2x\\)', $pdf);
-        $this->assertStringContainsString('Hutang 2x \\(Tutup\\)', $pdf);
-        $this->assertStringContainsString('Belum \\(2x\\)', $pdf);
-        $this->assertStringContainsString('Rp 4.000', $pdf);
+        $this->assertStringContainsString('Belum Bayar \\(1x\\)', $pdf);
+        $this->assertStringContainsString('Belum \\(1x\\)', $pdf);
+        $this->assertStringContainsString('2 Sesi', $pdf);
+        $this->assertStringContainsString('Rp 3.000', $pdf);
+        $this->assertStringContainsString('TOTAL TUNGGAKAN AKTIF \\(1 Siswa\\)', $pdf);
     }
 
     private function assertValidPdfXrefOffsets(string $pdf): void

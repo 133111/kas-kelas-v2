@@ -14,7 +14,7 @@ class SettingsController extends Controller
             'appInfo' => [
                 'name' => config('app.name', 'Kas Kelas'),
                 'default_billing_amount' => (int) Setting::getValue('billing_amount', 2000),
-                'debt_multiplier' => (int) Setting::getValue('debt_multiplier', 2),
+                'debt_multiplier' => 1,
             ],
         ]);
     }

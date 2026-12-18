@@ -69,14 +69,12 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                 {/* Aggregate stats */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {/* Total Tunggakan */}
-                    <motion.div 
-                        variants={itemVariants}
-                        whileHover={{ y: -6, transition: { type: 'spring', stiffness: 300 } }}
-                        className="p-6 rounded-2xl bg-dark-card border border-rose-500/30 flex items-center justify-between shadow-[0_0_15px_rgba(244,63,94,0.1)] relative overflow-hidden group hover-shimmer animate-pulse-glow-rose card-hover-lift"
+                    <div 
+                        className="p-6 rounded-2xl bg-dark-card border border-rose-500/30 flex items-center justify-between shadow-[0_0_15px_rgba(244,63,94,0.08)] relative overflow-hidden group"
                     >
                         <div className="space-y-1 relative z-10">
                             <span className="text-xs font-semibold text-rose-300 uppercase tracking-wider flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> 
+                                <span className="w-2 h-2 rounded-full bg-rose-500"></span> 
                                 Total Tunggakan Aktif
                             </span>
                             <h3 className="text-3xl font-black text-rose-400 tracking-tight">{formatIDR(totalDebt)}</h3>
@@ -85,7 +83,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                         <div className="p-4 rounded-2xl bg-rose-500/10 text-rose-400 relative z-10 group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-300">
                             <AlertTriangle className="w-8 h-8" />
                         </div>
-                    </motion.div>
+                    </div>
 
                     {/* Jumlah Siswa Menunggak */}
                     <motion.div 
@@ -106,13 +104,9 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                 </div>
 
                 {/* Filter and Search Panel */}
-                <motion.div 
-                    variants={itemVariants}
+                <div 
                     className="bg-dark-card border border-dark-border/60 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden"
                 >
-                    {/* Subtle animated background gradient */}
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-rose-500/5 to-transparent animate-shimmer pointer-events-none" style={{ backgroundSize: '200% 100%' }} />
-
                     <div className="relative z-10">
                         <h3 className="text-sm font-bold text-gray-200">Data Tunggakan / Hutang Kas</h3>
                         <p className="text-xs text-gray-500">Membantu menagih tunggakan saat sesi kas berjalan</p>
@@ -135,7 +129,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                             />
                         </div>
                     </motion.div>
-                </motion.div>
+                </div>
 
                 {/* Debts Table */}
                 <motion.div 
@@ -184,13 +178,9 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                             </td>
                                         </motion.tr>
                                     ) : (
-                                        filteredDebts.map((debt, idx) => (
-                                            <motion.tr 
+                                        filteredDebts.map((debt) => (
+                                            <tr 
                                                 key={debt.id} 
-                                                initial={{ opacity: 0, x: -10 }}
-                                                animate={{ opacity: 1, x: 0 }}
-                                                exit={{ opacity: 0, scale: 0.95, x: 50, backgroundColor: 'rgba(16, 185, 129, 0.1)' }} // exit animation when settled
-                                                transition={{ delay: idx * 0.05, duration: 0.3 }}
                                                 className="hover:bg-dark-surface/30 transition-colors group relative"
                                             >
                                                 {/* Success overlay during settle animation */}
@@ -217,15 +207,11 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                             Sesi {debt.session_date}
                                                         </span>
                                                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                                            debt.status_type === 'absent' || debt.is_doubled
+                                                            debt.status_type === 'absent'
                                                                 ? 'bg-rose-500/15 text-rose-500'
                                                                 : 'bg-amber-500/15 text-amber-600'
                                                         }`}>
-                                                            {debt.status_type === 'absent'
-                                                                ? 'Absen (2x)'
-                                                                : debt.is_doubled
-                                                                    ? 'Belum (2x)'
-                                                                    : 'Belum (1x)'}
+                                                            {debt.status_type === 'absent' ? 'Absen (1x)' : 'Belum (1x)'}
                                                         </span>
                                                         {debt.akumulasi_used > 0 && (
                                                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600">
@@ -235,7 +221,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                     </div>
                                                 </td>
                                                 <td className={`py-4 px-4 text-right font-black group-hover:scale-105 transition-transform origin-right ${
-                                                    debt.status_type === 'absent' || debt.is_doubled ? 'text-rose-500' : 'text-amber-600'
+                                                    debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'
                                                 }`}>
                                                     {formatIDR(debt.amount)}
                                                 </td>
@@ -262,7 +248,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                                         )}
                                                     </button>
                                                 </td>
-                                            </motion.tr>
+                                            </tr>
                                         ))
                                     )}
                                 </AnimatePresence>

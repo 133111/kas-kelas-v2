@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { 
     LayoutDashboard, 
     Receipt, 
@@ -96,6 +96,7 @@ export default function AppLayout({ children, header }) {
     };
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="min-h-screen bg-dark-bg text-gray-100 flex font-sans antialiased">
             {/* Toast Notification — Enhanced with spring bounce */}
             <AnimatePresence>
@@ -158,45 +159,35 @@ export default function AppLayout({ children, header }) {
                     </div>
                 </div>
 
-                {/* Nav Links — Staggered animation + active indicator */}
-                <motion.nav 
-                    variants={navContainerVariants}
-                    initial="hidden"
-                    animate="show"
-                    className="flex-1 py-6 px-4 space-y-1 overflow-y-auto"
-                >
+                {/* Nav Links */}
+                <nav className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
                     {navItems.map((item, index) => {
                         const Icon = item.icon;
                         return (
-                            <motion.div key={index} variants={navItemVariants}>
+                            <div key={index}>
                                 <Link
                                     href={item.href}
-                                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300 group ${
+                                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors duration-150 group ${
                                         item.active 
                                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-100/80 shadow-sm shadow-emerald-100/10' 
                                             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
                                     }`}
                                 >
-                                    {/* Active indicator bar */}
                                     {item.active && (
-                                        <motion.div
-                                            layoutId="activeNavIndicator"
-                                            className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-full bg-emerald-500"
-                                            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                                        />
+                                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-full bg-emerald-500" />
                                     )}
-                                    <Icon className={`w-5 h-5 transition-transform duration-300 group-hover:scale-110 ${item.active ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
+                                    <Icon className={`w-5 h-5 ${item.active ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
                                     {item.name}
                                 </Link>
-                            </motion.div>
+                            </div>
                         );
                     })}
-                </motion.nav>
+                </nav>
 
-                {/* Footer User Info — with avatar pulse ring */}
+                {/* Footer User Info */}
                 <div className="p-4 border-t border-dark-border/40 bg-dark-surface/20">
                     <div className="flex items-center gap-3 px-2">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-white uppercase text-sm border-2 border-dark-border shadow-sm animate-ring-pulse">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-white uppercase text-sm border-2 border-dark-border shadow-sm">
                             {auth.user.name.charAt(0)}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -285,7 +276,7 @@ export default function AppLayout({ children, header }) {
             {/* Main Area */}
             <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
                 {/* Header/Topbar */}
-                <header className="h-16 bg-dark-card/50 backdrop-blur-md border-b border-dark-border/60 flex items-center justify-between px-4 sm:px-8 z-30 sticky top-0">
+                <header className="h-16 bg-dark-card/95 border-b border-dark-border/60 flex items-center justify-between px-4 sm:px-8 z-30 sticky top-0">
                     <div className="flex items-center gap-4">
                         <motion.button
                             whileTap={{ scale: 0.9 }}
@@ -363,18 +354,14 @@ export default function AppLayout({ children, header }) {
                     </div>
                 </header>
 
-                {/* Main Content View — with page transition */}
+                {/* Main Content View */}
                 <main className="flex-1 p-4 sm:p-8">
-                    <motion.div
-                        key={currentRoute}
-                        variants={pageVariants}
-                        initial="initial"
-                        animate="animate"
-                    >
+                    <div>
                         {children}
-                    </motion.div>
+                    </div>
                 </main>
             </div>
         </div>
+        </MotionConfig>
     );
 }

@@ -49,7 +49,7 @@ export default function Welcome({ auth }) {
         {
             icon: ShieldCheck,
             title: 'Log Absen & Hutang',
-            description: 'Siswa absen otomatis dikenakan tunggakan 2x lipat (Rp 4.000) di sesi berikutnya.',
+            description: 'Siswa belum bayar atau absen otomatis tercatat hutang sesuai nominal sesi tanpa penggandaan.',
             color: 'text-rose-400 bg-rose-500/5 border-rose-500/10',
             glowClass: '',
             hoverBorder: 'hover:border-rose-400/30'

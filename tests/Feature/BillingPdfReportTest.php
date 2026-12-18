@@ -236,9 +236,9 @@ class BillingPdfReportTest extends TestCase
 
         $pdf = $response->getContent();
         $this->assertStringContainsString('Ditutup \\(Terkunci\\)', $pdf);
-        $this->assertStringContainsString('Belum Bayar \\(2x\\)', $pdf);
-        $this->assertStringContainsString('Hutang 2x \\(Tutup\\)', $pdf);
-        $this->assertStringContainsString('Belum \\(2x\\)', $pdf);
-        $this->assertStringContainsString('Rp 4.000', $pdf);
+        $this->assertStringContainsString('Belum Bayar \\(1x\\)', $pdf);
+        $this->assertStringContainsString('Hutang sesi \\(1x\\)', $pdf);
+        $this->assertStringContainsString('Belum \\(1x\\)', $pdf);
+        $this->assertStringContainsString('Rp 2.000', $pdf);
     }
 }

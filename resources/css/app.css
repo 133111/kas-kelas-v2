@@ -157,20 +157,24 @@
     animation: shimmer 3s ease-in-out infinite;
 }
 
-.animate-pulse-glow {
-    animation: pulse-glow 3s ease-in-out infinite;
+.animate-pulse-glow,
+.animate-pulse-glow-rose,
+.animate-pulse-glow-indigo,
+.animate-pulse-glow-amber,
+.animate-ring-pulse {
+    /* Static shadow instead of infinite box-shadow repaint for smooth mobile GPU performance */
 }
 
-.animate-pulse-glow-rose {
-    animation: pulse-glow-rose 3s ease-in-out infinite;
-}
-
-.animate-pulse-glow-indigo {
-    animation: pulse-glow-indigo 3s ease-in-out infinite;
-}
-
-.animate-pulse-glow-amber {
-    animation: pulse-glow-amber 3s ease-in-out infinite;
+@media (max-width: 768px) {
+    .animate-float,
+    .animate-float-reverse,
+    .animate-float-slow,
+    .animate-float-fast,
+    .animate-shimmer,
+    .animate-gradient-shift,
+    .animate-gradient-text {
+        animation: none !important;
+    }
 }
 
 .animate-gradient-shift {
@@ -197,10 +201,6 @@
 .animate-gradient-text {
     background-size: 200% 200%;
     animation: gradient-text-flow 4s ease infinite;
-}
-
-.animate-ring-pulse {
-    animation: ring-pulse 2s ease-out infinite;
 }
 
 .animate-progress-fill {
@@ -259,9 +259,11 @@
     z-index: 1;
 }
 
-.hover-shimmer:hover::before {
-    opacity: 1;
-    animation: shimmer 2s ease-in-out infinite;
+@media (hover: hover) {
+    .hover-shimmer:hover::before {
+        opacity: 1;
+        animation: shimmer 2s ease-in-out infinite;
+    }
 }
 
 /* Card tilt 3D effect (CSS-only, subtle) */

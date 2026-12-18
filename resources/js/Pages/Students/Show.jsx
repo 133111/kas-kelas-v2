@@ -377,18 +377,14 @@ export default function Show({ student, paymentHistory, chartData, debts }) {
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     <p className="text-xs text-gray-400 font-medium">Asal Sesi: <span className="font-bold text-gray-300">{debt.session_date}</span></p>
                                                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                                                        debt.status_type === 'absent' || debt.is_doubled
+                                                        debt.status_type === 'absent'
                                                             ? 'bg-rose-500/15 text-rose-400'
                                                             : 'bg-amber-500/15 text-amber-400'
                                                     }`}>
-                                                        {debt.status_type === 'absent'
-                                                            ? 'Absen 2x'
-                                                            : debt.is_doubled
-                                                                ? 'Belum 2x'
-                                                                : 'Belum 1x'}
+                                                        {debt.status_type === 'absent' ? 'Absen 1x' : 'Belum 1x'}
                                                     </span>
                                                 </div>
-                                                <p className={`text-xs font-black mt-1.5 ${debt.status_type === 'absent' || debt.is_doubled ? 'text-rose-400' : 'text-amber-400'}`}>{formatIDR(debt.amount)}</p>
+                                                <p className={`text-xs font-black mt-1.5 ${debt.status_type === 'absent' ? 'text-rose-400' : 'text-amber-400'}`}>{formatIDR(debt.amount)}</p>
                                             </div>
 
                                             <button

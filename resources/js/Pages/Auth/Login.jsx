@@ -51,6 +51,20 @@ export default function Login({ status, turnstileSiteKey }) {
             });
         };
 
+        const ensureTurnstileScript = () => {
+            if (window.turnstile || document.querySelector('script[data-turnstile-script]')) {
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+            script.async = true;
+            script.defer = true;
+            script.dataset.turnstileScript = 'true';
+            document.head.appendChild(script);
+        };
+
+        ensureTurnstileScript();
+
         if (window.turnstile) {
             renderWidget();
         } else {

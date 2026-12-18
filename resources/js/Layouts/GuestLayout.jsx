@@ -5,10 +5,8 @@ import { motion } from 'framer-motion';
 export default function GuestLayout({ children }) {
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-dark-bg px-4 py-8 relative overflow-x-hidden select-none font-sans">
-            {/* Background glowing gradients & orbs */}
-            <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-teal-400/[0.08] blur-[120px] pointer-events-none animate-float-slow" />
-            <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] rounded-full bg-indigo-400/[0.08] blur-[120px] pointer-events-none animate-float-reverse" />
-            <div className="absolute top-[30%] right-[20%] w-[300px] h-[300px] rounded-full bg-emerald-300/[0.05] blur-[100px] pointer-events-none animate-float" />
+            {/* Lightweight radial gradient background (no heavy blur filters) */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(45,212,191,0.12),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(129,140,248,0.12),transparent_50%)] pointer-events-none" />
 
             {/* Subtle animated grid background */}
             <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik02MCAwaC02MHY2MGg2MFYweiIgZmlsbD0ibm9uZSIvPgo8cGF0aCBkPSJNNTkuNSAwSDB2NjBoNTkuNVYweiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDIpIiBzdHJva2Utd2lkdGg9IjEiLz4KPC9zdmc+')] [mask-image:linear-gradient(to_bottom,transparent,black,transparent)] pointer-events-none opacity-50" />
@@ -40,7 +38,7 @@ export default function GuestLayout({ children }) {
                 transition={{ duration: 0.5, delay: 0.1, type: 'spring', stiffness: 100 }}
                 className="w-full sm:max-w-md z-10"
             >
-                <div className="overflow-hidden bg-dark-card/90 backdrop-blur-xl border border-dark-border shadow-2xl px-8 py-8 sm:rounded-3xl hover-shimmer relative group">
+                <div className="overflow-hidden bg-dark-card/95 border border-dark-border shadow-2xl px-8 py-8 sm:rounded-3xl relative">
                     {/* Decorative shimmer layer */}
                     <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                     
