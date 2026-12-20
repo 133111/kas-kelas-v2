@@ -216,20 +216,54 @@ class BillingController extends Controller
             $relatedPayment = $debtPaymentsByKey->get($debt->billing_session_id . '_' . $debt->student_id);
             $statusType = $relatedPayment?->status;
             if (! in_array($statusType, ['unpaid', 'absent'], true)) {
-                $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
+                $statusType = 'unpaid';
             }
 
             return [
                 'id' => $debt->id,
                 'student_id' => $debt->student_id,
                 'student_name' => $debt->student->name,
+                'nomor_absen' => $debt->student->nomor_absen,
+                'billing_session_id' => $debt->billing_session_id,
                 'amount' => (int) $debt->amount,
+                'session_amount' => (int) ($debt->billingSession?->amount_per_student ?? $debt->amount),
+                'akumulasi_used' => (int) ($relatedPayment?->akumulasi_used ?? 0),
                 'from_session_date' => $debt->billingSession->billing_date->format('d M Y'),
+                'billing_date_raw' => $debt->billingSession->billing_date->format('Y-m-d'),
                 'session_status' => $debt->billingSession?->status ?? 'open',
                 'status_type' => $statusType,
                 'is_doubled' => false,
             ];
         });
+
+        $groupedDebts = $debts
+            ->groupBy('student_id')
+            ->map(function ($studentDebts) {
+                $sortedSessions = $studentDebts
+                    ->sortBy(fn ($d) => $d['billing_date_raw'] . '_' . sprintf('%010d', $d['billing_session_id']))
+                    ->values();
+                $first = $sortedSessions->first();
+
+                return [
+                    'student_id' => $first['student_id'],
+                    'student_name' => $first['student_name'],
+                    'nomor_absen' => $first['nomor_absen'],
+                    'total_amount' => (int) $sortedSessions->sum('amount'),
+                    'session_count' => $sortedSessions->count(),
+                    'sessions' => $sortedSessions->map(fn ($d) => [
+                        'debt_id' => $d['id'],
+                        'billing_session_id' => $d['billing_session_id'],
+                        'session_date' => $d['from_session_date'],
+                        'session_amount' => $d['session_amount'],
+                        'amount' => $d['amount'],
+                        'akumulasi_used' => $d['akumulasi_used'],
+                        'session_status' => $d['session_status'],
+                        'status_type' => $d['status_type'],
+                    ])->all(),
+                ];
+            })
+            ->sortBy('nomor_absen')
+            ->values();
 
         $sessionData = [
             'id' => $session->id,
@@ -274,6 +308,7 @@ class BillingController extends Controller
             'session' => $sessionData,
             'payments' => $payments,
             'debts' => $debts,
+            'groupedDebts' => $groupedDebts,
             'akumulasi' => $akumulasiList,
             'students' => $students,
         ]);

@@ -200,7 +200,7 @@ export default function Show({ student, paymentHistory, chartData, debts }) {
                         <div className="space-y-1">
                             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Tunggakan</span>
                             <h3 className="text-xl font-black text-rose-400">{formatIDR(student.total_debt)}</h3>
-                            <p className="text-[10px] text-gray-500 font-semibold">Sanksi absen 2x lipat / belum bayar</p>
+                            <p className="text-[10px] text-gray-500 font-semibold">Akumulasi tunggakan per sesi (1x nominal)</p>
                         </div>
                         <div className="p-3 rounded-xl bg-rose-500/10 text-rose-400 group-hover:scale-110 group-hover:-rotate-6 transition-transform">
                             <AlertTriangle className="w-5 h-5" />
@@ -342,7 +342,7 @@ export default function Show({ student, paymentHistory, chartData, debts }) {
                                     <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 animate-pulse" />
                                     Tunggakan Aktif Siswa
                                 </h3>
-                                <p className="text-xs text-gray-500 mt-1">Daftar hutang/sanksi absen yang belum dilunasi</p>
+                                <p className="text-xs text-gray-500 mt-1">Daftar hutang per sesi yang belum dilunasi</p>
                             </div>
 
                             <div className="space-y-3">

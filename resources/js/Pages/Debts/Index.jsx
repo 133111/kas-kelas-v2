@@ -1,26 +1,22 @@
 import React, { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Head, useForm } from '@inertiajs/react';
+import DebtPreviewModal from '@/Components/DebtPreviewModal';
+import { Head, router } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     AlertTriangle, 
     Search, 
-    Coins, 
     Users, 
-    CheckCircle2, 
-    ArrowUpRight,
-    TrendingUp,
     Calendar,
-    ChevronRight,
-    Sparkles,
-    PartyPopper
+    PartyPopper,
+    Eye
 } from 'lucide-react';
 
-export default function Index({ debts, totalDebt, totalDebtors }) {
-    const { post, processing } = useForm();
+export default function Index({ debts = [], groupedDebts = [], totalDebt, totalDebtors }) {
+    const [processing, setProcessing] = useState(false);
     const [search, setSearch] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
-    const [settledDebtId, setSettledDebtId] = useState(null); // for local animation before removing
+    const [previewStudentId, setPreviewStudentId] = useState(null);
 
     const formatIDR = (value) => {
         return new Intl.NumberFormat('id-ID', {
@@ -31,16 +27,58 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
     };
 
     const handleSettle = (id) => {
-        setSettledDebtId(id);
-        post(`/debts/${id}/settle`, {
+        router.post(`/debts/${id}/settle`, {}, {
             preserveScroll: true,
-            onFinish: () => setSettledDebtId(null)
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
         });
     };
 
-    // Filter debts
-    const filteredDebts = debts.filter(debt => {
-        return debt.student_name.toLowerCase().includes(search.toLowerCase());
+    const handleSettleAll = (studentId) => {
+        router.post(`/debts/student/${studentId}/settle-all`, {}, {
+            preserveScroll: true,
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+            onSuccess: () => setPreviewStudentId(null),
+        });
+    };
+
+    const activeGroups = groupedDebts.length > 0
+        ? groupedDebts
+        : Object.values(
+            debts.reduce((acc, debt) => {
+                if (!acc[debt.student_id]) {
+                    acc[debt.student_id] = {
+                        student_id: debt.student_id,
+                        student_name: debt.student_name,
+                        nomor_absen: debt.nomor_absen ?? '-',
+                        total_amount: 0,
+                        session_count: 0,
+                        sessions: [],
+                    };
+                }
+                acc[debt.student_id].total_amount += Number(debt.amount) || 0;
+                acc[debt.student_id].session_count += 1;
+                acc[debt.student_id].sessions.push({
+                    debt_id: debt.id,
+                    billing_session_id: debt.billing_session_id,
+                    session_date: debt.session_date,
+                    session_amount: debt.session_amount ?? debt.amount,
+                    amount: debt.amount,
+                    akumulasi_used: debt.akumulasi_used ?? 0,
+                    status_type: debt.status_type,
+                });
+                return acc;
+            }, {})
+        );
+
+    const previewStudentGroup = previewStudentId !== null
+        ? activeGroups.find((g) => g.student_id === previewStudentId) || null
+        : null;
+
+    // Filter grouped debts by student name
+    const filteredGroups = activeGroups.filter(group => {
+        return group.student_name.toLowerCase().includes(search.toLowerCase());
     });
 
     const containerVariants = {
@@ -78,7 +116,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                 Total Tunggakan Aktif
                             </span>
                             <h3 className="text-3xl font-black text-rose-400 tracking-tight">{formatIDR(totalDebt)}</h3>
-                            <p className="text-[11px] text-gray-400 font-medium pt-1">Berdasarkan data sanksi siswa absen/belum lunas</p>
+                            <p className="text-[11px] text-gray-400 font-medium pt-1">Akumulasi tunggakan per sesi (1x nominal sesi)</p>
                         </div>
                         <div className="p-4 rounded-2xl bg-rose-500/10 text-rose-400 relative z-10 group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-300">
                             <AlertTriangle className="w-8 h-8" />
@@ -109,7 +147,7 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                 >
                     <div className="relative z-10">
                         <h3 className="text-sm font-bold text-gray-200">Data Tunggakan / Hutang Kas</h3>
-                        <p className="text-xs text-gray-500">Membantu menagih tunggakan saat sesi kas berjalan</p>
+                        <p className="text-xs text-gray-500">1 baris per siswa (terakumulasi). Klik Preview untuk melihat tanggal &amp; rincian per sesi.</p>
                     </div>
 
                     <motion.div 
@@ -142,14 +180,14 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                 <tr className="border-b border-dark-border/60 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-dark-surface/30">
                                     <th className="py-4 px-6 text-center w-20">Absen</th>
                                     <th className="py-4 px-4">Nama Siswa</th>
-                                    <th className="py-4 px-4">Asal Sesi Penagihan</th>
-                                    <th className="py-4 px-4 w-44 text-right">Jumlah Tunggakan</th>
-                                    <th className="py-4 px-6 text-center w-36">Aksi Pelunasan</th>
+                                    <th className="py-4 px-4">Ringkasan Sesi Hutang</th>
+                                    <th className="py-4 px-4 w-44 text-right">Total Tunggakan</th>
+                                    <th className="py-4 px-6 text-center w-36">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-dark-border/30 text-sm font-medium text-gray-300 relative">
                                 <AnimatePresence>
-                                    {filteredDebts.length === 0 ? (
+                                    {filteredGroups.length === 0 ? (
                                         <motion.tr
                                             initial={{ opacity: 0 }}
                                             animate={{ opacity: 1 }}
@@ -178,74 +216,44 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                                             </td>
                                         </motion.tr>
                                     ) : (
-                                        filteredDebts.map((debt) => (
+                                        filteredGroups.map((group) => (
                                             <tr 
-                                                key={debt.id} 
-                                                className="hover:bg-dark-surface/30 transition-colors group relative"
+                                                key={group.student_id}
+                                                onClick={() => setPreviewStudentId(group.student_id)}
+                                                className="hover:bg-dark-surface/30 transition-colors group cursor-pointer"
                                             >
-                                                {/* Success overlay during settle animation */}
-                                                {settledDebtId === debt.id && (
-                                                    <motion.div 
-                                                        initial={{ opacity: 0 }}
-                                                        animate={{ opacity: 1 }}
-                                                        className="absolute inset-0 bg-emerald-500/20 z-10 flex items-center justify-center"
-                                                    >
-                                                        <CheckCircle2 className="w-6 h-6 text-emerald-400 animate-bounce" />
-                                                    </motion.div>
-                                                )}
-
                                                 <td className="py-4 px-6 text-center font-bold text-gray-400 bg-dark-surface/10 group-hover:text-gray-300 transition-colors">
-                                                    {debt.nomor_absen}
+                                                    {group.nomor_absen}
                                                 </td>
                                                 <td className="py-4 px-4 font-bold text-gray-200 group-hover:text-white transition-colors">
-                                                    {debt.student_name}
+                                                    {group.student_name}
                                                 </td>
                                                 <td className="py-4 px-4 text-xs text-gray-400 font-semibold">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="flex items-center gap-1.5">
-                                                            <Calendar className="w-3.5 h-3.5 text-gray-500" />
-                                                            Sesi {debt.session_date}
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500">
+                                                            {group.session_count} Sesi
                                                         </span>
-                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                                            debt.status_type === 'absent'
-                                                                ? 'bg-rose-500/15 text-rose-500'
-                                                                : 'bg-amber-500/15 text-amber-600'
-                                                        }`}>
-                                                            {debt.status_type === 'absent' ? 'Absen (1x)' : 'Belum (1x)'}
+                                                        <span className="flex items-center gap-1 text-gray-500">
+                                                            <Calendar className="w-3.5 h-3.5" />
+                                                            {group.sessions.slice(0, 2).map((s) => s.session_date).join(', ')}
+                                                            {group.session_count > 2 ? `, +${group.session_count - 2} lainnya` : ''}
                                                         </span>
-                                                        {debt.akumulasi_used > 0 && (
-                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-600">
-                                                                Sisa kurang (Akumulasi {formatIDR(debt.akumulasi_used)})
-                                                            </span>
-                                                        )}
                                                     </div>
                                                 </td>
-                                                <td className={`py-4 px-4 text-right font-black group-hover:scale-105 transition-transform origin-right ${
-                                                    debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'
-                                                }`}>
-                                                    {formatIDR(debt.amount)}
+                                                <td className="py-4 px-4 text-right font-black text-rose-500">
+                                                    {formatIDR(group.total_amount)}
                                                 </td>
-                                                <td className="py-4 px-6 text-center relative z-20">
+                                                <td className="py-4 px-6 text-center">
                                                     <button
-                                                        onClick={() => handleSettle(debt.id)}
-                                                        disabled={processing || settledDebtId === debt.id}
-                                                        className={`btn-ripple inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 ${
-                                                            settledDebtId === debt.id 
-                                                                ? 'bg-emerald-500 text-white border border-emerald-500' 
-                                                                : 'bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-dark-bg border border-emerald-500/20 hover:border-emerald-500'
-                                                        }`}
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setPreviewStudentId(group.student_id);
+                                                        }}
+                                                        className="btn-ripple inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-teal-500/10 hover:bg-accent-teal text-accent-teal hover:text-white border border-teal-500/25 hover:border-accent-teal transition-all active:scale-95"
                                                     >
-                                                        {settledDebtId === debt.id ? (
-                                                            <>
-                                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                                                Lunas!
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                                                Lunasi
-                                                            </>
-                                                        )}
+                                                        <Eye className="w-3.5 h-3.5" />
+                                                        Preview
                                                     </button>
                                                 </td>
                                             </tr>
@@ -257,6 +265,16 @@ export default function Index({ debts, totalDebt, totalDebtors }) {
                     </div>
                 </motion.div>
             </motion.div>
+
+            {/* Modal Preview Rincian Hutang Per Siswa */}
+            <DebtPreviewModal
+                studentGroup={previewStudentGroup}
+                onClose={() => setPreviewStudentId(null)}
+                onSettleOne={handleSettle}
+                onSettleAll={handleSettleAll}
+                processing={processing}
+                formatIDR={formatIDR}
+            />
         </AppLayout>
     );
 }

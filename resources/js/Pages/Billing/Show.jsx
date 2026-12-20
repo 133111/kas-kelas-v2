@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import AkumulasiLogoSvg from '@/Components/AkumulasiLogoSvg';
+import DebtPreviewModal from '@/Components/DebtPreviewModal';
 import { Head, Link, router } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -18,15 +19,17 @@ import {
     FileDown,
     FileSpreadsheet,
     ChevronDown,
-    Trash2
+    Trash2,
+    Eye
 } from 'lucide-react';
 
-export default function Show({ session, payments, debts, akumulasi = [], students = [] }) {
+export default function Show({ session, payments, debts, groupedDebts = [], akumulasi = [], students = [] }) {
     const [processing, setProcessing] = useState(false);
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'paid', 'unpaid', 'absent', 'akumulasi'
     const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
     const [pdfScope, setPdfScope] = useState('all'); // 'all', 'paid', 'unpaid', 'absent'
+    const [previewStudentId, setPreviewStudentId] = useState(null);
     const [akumulasiModalOpen, setAkumulasiModalOpen] = useState(false);
     const [akumulasiForm, setAkumulasiForm] = useState({
         student_id: '',
@@ -81,6 +84,52 @@ export default function Show({ session, payments, debts, akumulasi = [], student
             }
         );
     };
+
+    const handleSettleAllStudentDebts = (studentId) => {
+        router.post(
+            `/debts/student/${studentId}/settle-all`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => setPreviewStudentId(null),
+            }
+        );
+    };
+
+    const activeDebtGroups = groupedDebts.length > 0
+        ? groupedDebts
+        : Object.values(
+            debts.reduce((acc, debt) => {
+                if (!acc[debt.student_id]) {
+                    acc[debt.student_id] = {
+                        student_id: debt.student_id,
+                        student_name: debt.student_name,
+                        nomor_absen: debt.nomor_absen ?? '-',
+                        total_amount: 0,
+                        session_count: 0,
+                        sessions: [],
+                    };
+                }
+                acc[debt.student_id].total_amount += Number(debt.amount) || 0;
+                acc[debt.student_id].session_count += 1;
+                acc[debt.student_id].sessions.push({
+                    debt_id: debt.id,
+                    billing_session_id: debt.billing_session_id,
+                    session_date: debt.from_session_date,
+                    session_amount: debt.session_amount ?? debt.amount,
+                    amount: debt.amount,
+                    akumulasi_used: debt.akumulasi_used ?? 0,
+                    status_type: debt.status_type,
+                });
+                return acc;
+            }, {})
+        );
+
+    const previewStudentGroup = previewStudentId !== null
+        ? activeDebtGroups.find((g) => g.student_id === previewStudentId) || null
+        : null;
 
     const handleCloseSession = () => {
         if (confirm('Apakah Anda yakin ingin menutup sesi penagihan ini? Sesi yang ditutup tidak dapat diubah status pembayarannya lagi, dan siswa yang belum bayar tetap tercatat sesuai nominal sesi.')) {
@@ -692,40 +741,51 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                                     <Sparkles className="w-5 h-5 text-accent-indigo" />
                                     Daftar Hutang / Tunggakan
                                 </h3>
-                                <p className="text-xs text-gray-500 mt-1">Daftar tunggakan aktif per sesi (Belum 1x &amp; Absen 1x) yang harus dilunasi</p>
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Terakumulasi 1 tampilan per siswa. Klik siswa untuk preview tanggal &amp; rincian hutang per sesi.
+                                </p>
                             </div>
 
-                            <div className="space-y-3.5 max-h-[420px] overflow-y-auto pr-1">
-                                {debts.length === 0 ? (
+                            <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                                {activeDebtGroups.length === 0 ? (
                                     <p className="text-xs text-gray-500 text-center py-6 font-semibold">Tidak ada tunggakan kas aktif.</p>
                                 ) : (
-                                    debts.map((debt) => (
-                                        <div key={debt.id} className="p-3.5 rounded-xl bg-dark-surface/50 border border-dark-border/40 flex items-center justify-between gap-3 group">
-                                            <div className="min-w-0 space-y-0.5">
-                                                <p className="text-sm font-bold text-gray-200 truncate">{debt.student_name}</p>
+                                    activeDebtGroups.map((group) => (
+                                        <button
+                                            key={group.student_id}
+                                            type="button"
+                                            onClick={() => setPreviewStudentId(group.student_id)}
+                                            className="w-full text-left p-3.5 rounded-xl bg-dark-surface/50 hover:bg-dark-surface border border-dark-border/40 hover:border-rose-500/30 flex items-center justify-between gap-3 transition-all group active:scale-[0.99]"
+                                        >
+                                            <div className="min-w-0 space-y-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] font-bold text-gray-500 bg-dark-bg px-1.5 py-0.5 rounded border border-dark-border/60 shrink-0">
+                                                        {group.nomor_absen}
+                                                    </span>
+                                                    <p className="text-sm font-bold text-gray-200 truncate group-hover:text-white">
+                                                        {group.student_name}
+                                                    </p>
+                                                </div>
                                                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500">
-                                                    <span>Sesi: {debt.from_session_date}</span>
-                                                    <span className={`px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-                                                        debt.status_type === 'absent'
-                                                            ? 'bg-rose-500/15 text-rose-500'
-                                                            : 'bg-amber-500/15 text-amber-600'
-                                                    }`}>
-                                                        {debt.status_type === 'absent' ? 'Absen 1x' : 'Belum 1x'}
+                                                    <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 font-bold">
+                                                        {group.session_count} Sesi
+                                                    </span>
+                                                    <span className="font-semibold">
+                                                        Klik untuk lihat tanggal
                                                     </span>
                                                 </div>
-                                                <p className={`text-xs font-black mt-1 ${debt.status_type === 'absent' ? 'text-rose-500' : 'text-amber-600'}`}>
-                                                    {formatIDR(debt.amount)}
-                                                </p>
                                             </div>
 
-                                            <button
-                                                onClick={() => handleSettleDebt(debt.id)}
-                                                disabled={processing}
-                                                className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-dark-bg border border-emerald-500/20 hover:border-emerald-500 text-[11px] font-black tracking-wide transition-all active:scale-95 shrink-0"
-                                            >
-                                                Lunasi
-                                            </button>
-                                        </div>
+                                            <div className="flex flex-col items-end shrink-0 gap-1">
+                                                <p className="text-sm font-black text-rose-500">
+                                                    {formatIDR(group.total_amount)}
+                                                </p>
+                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-accent-teal group-hover:translate-x-0.5 transition-transform">
+                                                    <Eye className="w-3 h-3" />
+                                                    Preview
+                                                </span>
+                                            </div>
+                                        </button>
                                     ))
                                 )}
                             </div>
@@ -896,6 +956,16 @@ export default function Show({ session, payments, debts, akumulasi = [], student
                     </div>
                 )}
             </AnimatePresence>
+
+            {/* Modal Preview Rincian Hutang Per Siswa */}
+            <DebtPreviewModal
+                studentGroup={previewStudentGroup}
+                onClose={() => setPreviewStudentId(null)}
+                onSettleOne={handleSettleDebt}
+                onSettleAll={handleSettleAllStudentDebts}
+                processing={processing}
+                formatIDR={formatIDR}
+            />
         </AppLayout>
     );
 }

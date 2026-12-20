@@ -95,7 +95,7 @@ class StudentController extends Controller
             $relatedPayment = $debtPayments->get($debt->billing_session_id);
             $statusType = $relatedPayment?->status;
             if (! in_array($statusType, ['unpaid', 'absent'], true)) {
-                $statusType = $debt->amount > ($debt->billingSession?->amount_per_student ?? 0) ? 'absent' : 'unpaid';
+                $statusType = 'unpaid';
             }
 
             return [

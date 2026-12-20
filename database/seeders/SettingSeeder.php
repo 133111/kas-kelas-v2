@@ -11,7 +11,7 @@ class SettingSeeder extends Seeder
     {
         $settings = [
             ['key' => 'billing_amount', 'value' => '2000'],
-            ['key' => 'debt_multiplier', 'value' => '2'],
+            ['key' => 'debt_multiplier', 'value' => '1'],
             ['key' => 'class_name', 'value' => 'XII RPL 1'],
             ['key' => 'school_name', 'value' => 'SMK Negeri 1'],
             ['key' => 'academic_year', 'value' => '2024/2025'],

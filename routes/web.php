@@ -42,6 +42,7 @@ Route::middleware('auth')->group(function () {
     // Debts
     Route::get('debts', [DebtController::class, 'index'])->name('debts.index');
     Route::post('debts/{debt}/settle', [DebtController::class, 'settle'])->name('debts.settle');
+    Route::post('debts/student/{student}/settle-all', [DebtController::class, 'settleAll'])->name('debts.settle-all');
     
     // Reports
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

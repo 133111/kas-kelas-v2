@@ -171,7 +171,7 @@ export default function Welcome({ auth }) {
                             variants={itemVariants}
                             className="text-sm sm:text-base text-gray-400 leading-relaxed font-medium max-w-lg mx-auto lg:mx-0"
                         >
-                            Solusi digital untuk Wali Kelas dan Pengurus Kelas untuk mengelola iuran kas 36 siswa, memantau pengeluaran operasional, tracking otomatis tunggakan absen 2x lipat, dan menyajikan laporan visual secara real-time.
+                            Solusi digital untuk Wali Kelas dan Pengurus Kelas untuk mengelola iuran kas 36 siswa, memantau pengeluaran operasional, tracking otomatis akumulasi &amp; tunggakan per sesi, dan menyajikan laporan visual secara real-time.
                         </motion.p>
 
                         <motion.div
